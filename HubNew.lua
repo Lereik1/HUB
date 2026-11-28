@@ -1250,7 +1250,7 @@ if saved.toggles.Utilities_AntiAFK == true then task.defer(toggleAntiAFK) end
 
 table.insert(controllers, stopAntiAFK)
 
--- UTILITIES: AUTO SERVER HOP (cambia automaticamente entre servidores publicos)
+-- UTILITIES: JOIN PLAYER (busca a las dos cuentas y se detiene cuando coinciden)
 local JoinOption = Instance.new("Frame")
 JoinOption.Name = "Utilities_JoinPlayer"
 JoinOption.Size = UDim2.new(1, -26, 0, 132)
@@ -1270,7 +1270,7 @@ local JoinLabel = Instance.new("TextLabel")
 JoinLabel.Size = UDim2.new(1, -24, 0, 22)
 JoinLabel.Position = UDim2.new(0, 12, 0, 7)
 JoinLabel.BackgroundTransparency = 1
-JoinLabel.Text = "AUTO SERVER HOP"
+JoinLabel.Text = "BUSCAR JOHANLORONA + ZIFERUS"
 JoinLabel.TextColor3 = TEXT
 JoinLabel.Font = Enum.Font.GothamBold
 JoinLabel.TextSize = 13
@@ -1281,7 +1281,7 @@ local JoinNote = Instance.new("TextLabel")
 JoinNote.Size = UDim2.new(1, -24, 0, 30)
 JoinNote.Position = UDim2.new(0, 12, 0, 31)
 JoinNote.BackgroundTransparency = 1
-JoinNote.Text = "Busca y cambia automaticamente entre servidores publicos"
+JoinNote.Text = "Cambia de servidor hasta encontrar ambas cuentas en la misma instancia"
 JoinNote.TextColor3 = MUTED
 JoinNote.Font = Enum.Font.Code
 JoinNote.TextSize = 10
@@ -1304,7 +1304,7 @@ local JoinStatus = Instance.new("TextLabel")
 JoinStatus.Size = UDim2.new(1, -112, 0, 42)
 JoinStatus.Position = UDim2.new(0, 12, 0, 82)
 JoinStatus.BackgroundTransparency = 1
-JoinStatus.Text = "Iniciando busqueda automatica..."
+JoinStatus.Text = "Comprobando si ambas cuentas están en este servidor..."
 JoinStatus.TextColor3 = MUTED
 JoinStatus.Font = Enum.Font.Code
 JoinStatus.TextSize = 9
@@ -1313,10 +1313,47 @@ JoinStatus.TextXAlignment = Enum.TextXAlignment.Left
 JoinStatus.TextYAlignment = Enum.TextYAlignment.Center
 JoinStatus.Parent = JoinOption
 
+local TARGET_PLAYER_1 = "Johanlorona"
+local TARGET_PLAYER_2 = "ziferus"
 local joinBusy = false
 local autoHopEnabled = true
+local foundBothTargets = false
 local visitedServers = {}
 local retryDelay = 4
+
+local function isTargetPlayer(name)
+    name = string.lower(tostring(name or ""))
+    return name == string.lower(TARGET_PLAYER_1) or name == string.lower(TARGET_PLAYER_2)
+end
+
+local function hasBothTargets()
+    local foundFirst = false
+    local foundSecond = false
+
+    for _, currentPlayer in ipairs(Players:GetPlayers()) do
+        local name = string.lower(currentPlayer.Name)
+        if name == string.lower(TARGET_PLAYER_1) then
+            foundFirst = true
+        elseif name == string.lower(TARGET_PLAYER_2) then
+            foundSecond = true
+        end
+    end
+
+    return foundFirst and foundSecond
+end
+
+local function stopWhenBothFound()
+    if not hasBothTargets() then return false end
+
+    foundBothTargets = true
+    autoHopEnabled = false
+    joinBusy = false
+    JoinButton.Text = "ENCONTRADOS"
+    JoinButton.BackgroundColor3 = PURPLE
+    JoinIndicator.BackgroundColor3 = PURPLE
+    JoinStatus.Text = TARGET_PLAYER_1 .. " y " .. TARGET_PLAYER_2 .. " están en el mismo servidor. Búsqueda detenida."
+    return true
+end
 
 local function getExecutorRequest()
     if type(request) == "function" then return request end
@@ -1341,6 +1378,7 @@ end
 
 joinTargetPlayer = function()
     if joinBusy or not autoHopEnabled or not running then return end
+    if stopWhenBothFound() then return end
 
     local httpRequest = getExecutorRequest()
     if not httpRequest then
@@ -1352,7 +1390,7 @@ joinTargetPlayer = function()
     JoinButton.Text = "DETENER"
     JoinButton.BackgroundColor3 = OFF
     JoinIndicator.BackgroundColor3 = PURPLE
-    JoinStatus.Text = "Buscando servidores publicos automaticamente..."
+    JoinStatus.Text = "Buscando una instancia que tenga ambas cuentas..."
 
     task.spawn(function()
         local teleportService = game:GetService("TeleportService")
@@ -1363,6 +1401,8 @@ joinTargetPlayer = function()
         local requestOk, requestError = pcall(function()
             for page = 1, 4 do
                 if not autoHopEnabled or not running then return end
+                if stopWhenBothFound() then return end
+
                 local url = "https://games.roblox.com/v1/games/" .. tostring(placeId) .. "/servers/Public?limit=100&sortOrder=Asc"
                 if cursor then
                     url = url .. "&cursor=" .. HttpService:UrlEncode(cursor)
@@ -1402,9 +1442,10 @@ joinTargetPlayer = function()
 
         if not autoHopEnabled or not running then
             joinBusy = false
-            JoinStatus.Text = "Cambio automatico detenido"
             return
         end
+
+        if stopWhenBothFound() then return end
 
         if not requestOk then
             scheduleAutoRetry(tostring(requestError):gsub("^.-:%d+:%s*", "Error al consultar servidores:"))
@@ -1421,21 +1462,21 @@ joinTargetPlayer = function()
         for attempt = 1, totalAttempts do
             if not autoHopEnabled or not running then
                 joinBusy = false
-                JoinStatus.Text = "Cambio automatico detenido"
                 return
             end
+            if stopWhenBothFound() then return end
 
             local index = math.random(1, #candidates)
             local serverId = table.remove(candidates, index)
             visitedServers[serverId] = true
-            JoinStatus.Text = "Intentando servidor publico " .. tostring(attempt) .. "/" .. tostring(totalAttempts) .. "..."
+            JoinStatus.Text = "Revisando servidor publico " .. tostring(attempt) .. "/" .. tostring(totalAttempts) .. "..."
 
             local teleportOk = pcall(function()
                 teleportService:TeleportToPlaceInstance(placeId, serverId, player)
             end)
 
             if teleportOk then
-                JoinStatus.Text = "Conectando... Si no cambia, se reintentara al recibir el error de Roblox."
+                JoinStatus.Text = "Conectando al siguiente servidor..."
                 return
             end
             task.wait(0.5)
@@ -1445,6 +1486,29 @@ joinTargetPlayer = function()
     end)
 end
 
+-- Si ambas cuentas coinciden, se detiene. Si una se marcha, la búsqueda se reanuda.
+Players.PlayerAdded:Connect(function()
+    if autoHopEnabled and running then
+        task.defer(stopWhenBothFound)
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(leavingPlayer)
+    if foundBothTargets and isTargetPlayer(leavingPlayer.Name) and running then
+        foundBothTargets = false
+        autoHopEnabled = true
+        JoinButton.Text = "DETENER"
+        JoinButton.BackgroundColor3 = OFF
+        JoinIndicator.BackgroundColor3 = PURPLE
+        JoinStatus.Text = "Una de las cuentas salió. Buscando nuevamente..."
+        task.delay(1, function()
+            if autoHopEnabled and running then
+                joinTargetPlayer()
+            end
+        end)
+    end
+end)
+
 -- Roblox puede rechazar el teletransporte despues de que la llamada inicial haya sido aceptada.
 game:GetService("TeleportService").TeleportInitFailed:Connect(function(failedPlayer, teleportResult, errorMessage)
     if failedPlayer ~= player or not autoHopEnabled or not running then return end
@@ -1452,26 +1516,36 @@ game:GetService("TeleportService").TeleportInitFailed:Connect(function(failedPla
 end)
 
 JoinButton.MouseButton1Click:Connect(function()
+    if foundBothTargets then
+        if hasBothTargets() then
+            JoinStatus.Text = "Ambas cuentas siguen en este servidor. Búsqueda detenida."
+            return
+        end
+        foundBothTargets = false
+    end
+
     autoHopEnabled = not autoHopEnabled
     if autoHopEnabled then
         JoinButton.Text = "DETENER"
         JoinButton.BackgroundColor3 = OFF
         JoinIndicator.BackgroundColor3 = PURPLE
-        JoinStatus.Text = "Cambio automatico activado..."
+        JoinStatus.Text = "Búsqueda activada..."
         joinTargetPlayer()
     else
         JoinButton.Text = "INICIAR"
         JoinButton.BackgroundColor3 = PURPLE
         JoinIndicator.BackgroundColor3 = OFF
-        JoinStatus.Text = "Cambio automatico detenido"
+        joinBusy = false
+        JoinStatus.Text = "Búsqueda detenida"
     end
 end)
 
--- Inicio automatico al cargar el HUB.
+-- Espera a que Roblox replique la lista de jugadores antes de decidir si cambia de servidor.
 task.defer(function()
-    if running and autoHopEnabled then
-        joinTargetPlayer()
-    end
+    task.wait(3)
+    if not running or not autoHopEnabled then return end
+    if stopWhenBothFound() then return end
+    joinTargetPlayer()
 end)
 
 showSection(saved.lastTab)
