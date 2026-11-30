@@ -108,7 +108,7 @@ local Version = Instance.new("TextLabel")
 Version.Size = UDim2.new(0, 40, 0, 15)
 Version.Position = UDim2.new(0, 150, 0, 19)
 Version.BackgroundTransparency = 1
-Version.Text = "v1.4"
+Version.Text = "v1.3333"
 Version.TextColor3 = PURPLE
 Version.Font = Enum.Font.GothamBold
 Version.TextSize = 10
@@ -1305,7 +1305,7 @@ local function toggleInviteAllDojo()
             end
             -- Pausa breve antes de volver a invitar a todos.
             if inviteAllActive and running then
-                task.wait(0)
+                task.wait(2)
             end
         end
     end)
@@ -1579,6 +1579,78 @@ end)
 
 table.insert(controllers, function()
     if ziferusSearchActive then stopZiferusSearch(false) end
+end)
+
+-- UTILITIES: ANTI JOIN (guia de privacidad de Roblox)
+-- Un LocalScript no puede ocultar una instancia publica ni bloquear su lista de servidores.
+-- Este boton facilita copiar la configuracion de privacidad que limita las uniones desde el perfil.
+local AntiJoinOption = Instance.new("Frame")
+AntiJoinOption.Name = "Utilities_AntiJoin"
+AntiJoinOption.Size = UDim2.new(1, -26, 0, 48)
+AntiJoinOption.Position = UDim2.new(0, 13, 0, 335)
+AntiJoinOption.BackgroundColor3 = PANEL
+AntiJoinOption.BorderSizePixel = 0
+AntiJoinOption.Parent = Main
+table.insert(sections.Utilities, AntiJoinOption)
+
+local AntiJoinIndicator = Instance.new("Frame")
+AntiJoinIndicator.Size = UDim2.new(0, 3, 1, 0)
+AntiJoinIndicator.BackgroundColor3 = OFF
+AntiJoinIndicator.BorderSizePixel = 0
+AntiJoinIndicator.Parent = AntiJoinOption
+
+local AntiJoinLabel = Instance.new("TextLabel")
+AntiJoinLabel.Size = UDim2.new(0, 150, 0, 21)
+AntiJoinLabel.Position = UDim2.new(0, 12, 0, 4)
+AntiJoinLabel.BackgroundTransparency = 1
+AntiJoinLabel.Text = "ANTI JOIN"
+AntiJoinLabel.TextColor3 = TEXT
+AntiJoinLabel.Font = Enum.Font.GothamBold
+AntiJoinLabel.TextSize = 13
+AntiJoinLabel.TextXAlignment = Enum.TextXAlignment.Left
+AntiJoinLabel.Parent = AntiJoinOption
+
+local AntiJoinNote = Instance.new("TextLabel")
+AntiJoinNote.Size = UDim2.new(1, -105, 0, 17)
+AntiJoinNote.Position = UDim2.new(0, 12, 0, 25)
+AntiJoinNote.BackgroundTransparency = 1
+AntiJoinNote.Text = "copy privacy instructions"
+AntiJoinNote.TextColor3 = MUTED
+AntiJoinNote.Font = Enum.Font.Code
+AntiJoinNote.TextSize = 9
+AntiJoinNote.TextXAlignment = Enum.TextXAlignment.Left
+AntiJoinNote.TextTruncate = Enum.TextTruncate.AtEnd
+AntiJoinNote.Parent = AntiJoinOption
+
+local AntiJoinButton = Instance.new("TextButton")
+AntiJoinButton.Size = UDim2.new(0, 72, 0, 27)
+AntiJoinButton.Position = UDim2.new(1, -84, 0, 10)
+AntiJoinButton.BackgroundColor3 = OFF
+AntiJoinButton.BorderSizePixel = 0
+AntiJoinButton.Text = "COPIAR"
+AntiJoinButton.TextColor3 = TEXT
+AntiJoinButton.Font = Enum.Font.GothamBold
+AntiJoinButton.TextSize = 10
+AntiJoinButton.Parent = AntiJoinOption
+
+AntiJoinButton.MouseButton1Click:Connect(function()
+    local instructions = "Roblox > Settings > Privacy > Who can join me in experiences > No one. " ..
+        "Esto limita las uniones desde tu perfil, pero NO oculta tu servidor publico de la lista de servidores. " ..
+        "Para impedir de verdad que entren, usa un servidor privado o un sistema de acceso controlado desde el servidor del juego."
+    local clipboard = setclipboard or toclipboard
+    if type(clipboard) == "function" then
+        local ok = pcall(clipboard, instructions)
+        if ok then
+            AntiJoinNote.Text = "Instrucciones copiadas; no oculta servidores publicos"
+            AntiJoinButton.Text = "COPIADO"
+            AntiJoinIndicator.BackgroundColor3 = PURPLE
+        else
+            AntiJoinNote.Text = "No se pudo copiar; revisa la privacidad de Roblox"
+        end
+    else
+        AntiJoinNote.Text = "Ajustes > Privacidad > Quien puede unirse: Nadie"
+        AntiJoinButton.Text = "VER"
+    end
 end)
 
 if saved.toggles.Utilities_FindZiferus == true then
