@@ -222,17 +222,19 @@ local function createOption(name, note, y, remoteEvents, interval, saveKey)
 
                 for _, action in ipairs(remoteEvents) do
                     if saveKey == "Farming_KillAura" then
-                        -- Farming solo apunta a objetos PunchingBag.
-                        -- Nunca envia JumpKick sin un objeto objetivo.
-                        local punchingBags = {}
+                        -- Farming solo apunta a la pieza "Bag" dentro de cada PunchingBag.
+                        -- No envia JumpKick sin objetivo ni selecciona personajes.
+                        local bagParts = {}
                         for _, object in ipairs(workspace:GetDescendants()) do
-                            if object.Name == "PunchingBag"
-                                and (object:IsA("Model") or object:IsA("BasePart")) then
-                                table.insert(punchingBags, object)
+                            if object.Name == "PunchingBag" and object:IsA("Model") then
+                                local targetPart = object:FindFirstChild("Bag", true)
+                                if targetPart and targetPart:IsA("BasePart") then
+                                    table.insert(bagParts, targetPart)
+                                end
                             end
                         end
 
-                        for _, bag in ipairs(punchingBags) do
+                        for _, bagPart in ipairs(bagParts) do
                             if not running
                                 or not Active
                                 or generation ~= currentGeneration then
@@ -244,11 +246,11 @@ local function createOption(name, note, y, remoteEvents, interval, saveKey)
                                 if not running
                                     or not Active
                                     or generation ~= currentGeneration
-                                    or not bag.Parent then
+                                    or not bagPart.Parent then
                                     break
                                 end
 
-                                action.remote:FireServer(bag)
+                                action.remote:FireServer(bagPart)
                             end
                         end
                     else
