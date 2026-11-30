@@ -51,66 +51,6 @@ end
 
 local INTERVAL = 0
 
--- Solo PVP KILL AURA: filtro conservador de SafeZone del lado del cliente.
--- JumpKick no lleva un objetivo; si un jugador esta protegido o cerca,
--- se bloquea TODO el envio para no ponerlo en riesgo.
-local PVP_SAFE_MARGIN = 1 -- studs extra en las caras de SafeZone
-local PVP_PREDICT_TIME = 0.4 -- prever entrada de jugadores en movimiento
-local PVP_CLEAR_TIME = 0.6 -- tiempo continuo sin peligro para reanudar
-local pvpClearSince = nil
-
-local function insideSafetyArea(zone, worldPosition)
-    local relative = zone.CFrame:PointToObjectSpace(worldPosition)
-    local half = zone.Size * 0.5
-    return math.abs(relative.X) <= half.X + PVP_SAFE_MARGIN
-        and math.abs(relative.Y) <= half.Y + PVP_SAFE_MARGIN
-        and math.abs(relative.Z) <= half.Z + PVP_SAFE_MARGIN
-end
-
-local function canKillAuraAttack()
-    local zone = workspace:FindFirstChild("SafeZone")
-    if not zone or not zone:IsA("BasePart") then
-        pvpClearSince = nil
-        return false
-    end
-
-    local foundLivingEnemy = false
-    for _, other in ipairs(Players:GetPlayers()) do
-        if other ~= player then
-            local character = other.Character
-            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-            local root = character and character:FindFirstChild("HumanoidRootPart")
-
-            -- Sin informacion segura de un jugador: bloquear mientras se actualiza.
-            if not character or not humanoid or not root then
-                pvpClearSince = nil
-                return false
-            end
-            if humanoid.Health > 0 then
-                foundLivingEnemy = true
-                local velocity = root.AssemblyLinearVelocity
-                if insideSafetyArea(zone, root.Position)
-                    or insideSafetyArea(zone, root.Position + velocity * PVP_PREDICT_TIME) then
-                    pvpClearSince = nil
-                    return false
-                end
-            end
-        end
-    end
-
-    if not foundLivingEnemy then
-        pvpClearSince = nil
-        return false
-    end
-
-    local now = os.clock()
-    if not pvpClearSince then
-        pvpClearSince = now
-        return false
-    end
-    return now - pvpClearSince >= PVP_CLEAR_TIME
-end
-
 -- colors pa que se vea bien
 local BG = Color3.fromRGB(13, 13, 18)
 local PANEL = Color3.fromRGB(23, 23, 32)
@@ -281,21 +221,46 @@ local function createOption(name, note, y, remoteEvents, interval, saveKey)
                 and ScreenGui.Parent do
 
                 for _, action in ipairs(remoteEvents) do
-                    -- PVP: una llamada por ciclo, sin rafagas pendientes.
-                    -- El resto conserva exactamente sus repeticiones.
-                    local repeats = saveKey == "PVP_KillAura" and 1 or (action.repetitions or 2)
-                    for i = 1, repeats do
-                        if not running
-                            or not Active
-                            or generation ~= currentGeneration then
-                            break
+                    if saveKey == "Farming_KillAura" then
+                        -- Farming solo apunta a objetos PunchingBag.
+                        -- Nunca envia JumpKick sin un objeto objetivo.
+                        local punchingBags = {}
+                        for _, object in ipairs(workspace:GetDescendants()) do
+                            if object.Name == "PunchingBag"
+                                and (object:IsA("Model") or object:IsA("BasePart")) then
+                                table.insert(punchingBags, object)
+                            end
                         end
 
-                        if saveKey == "PVP_KillAura" then
-                            if canKillAuraAttack() then
-                                action.remote:FireServer()
+                        for _, bag in ipairs(punchingBags) do
+                            if not running
+                                or not Active
+                                or generation ~= currentGeneration then
+                                break
                             end
-                        else
+
+                            local repeats = action.repetitions or 2
+                            for i = 1, repeats do
+                                if not running
+                                    or not Active
+                                    or generation ~= currentGeneration
+                                    or not bag.Parent then
+                                    break
+                                end
+
+                                action.remote:FireServer(bag)
+                            end
+                        end
+                    else
+                        -- PVP conserva el mismo ciclo de ataque que tenía Farming.
+                        local repeats = action.repetitions or 2
+                        for i = 1, repeats do
+                            if not running
+                                or not Active
+                                or generation ~= currentGeneration then
+                                break
+                            end
+
                             action.remote:FireServer(
                                 table.unpack(action.args or {})
                             )
@@ -327,7 +292,7 @@ local function createOption(name, note, y, remoteEvents, interval, saveKey)
     end
 end
 
--- PESTAÑAS: se conserva la función createOption sin modificaciones
+-- PESTAÑAS
 local sections = { Farming = {}, PVP = {}, Utilities = {} }
 local tabs = {}
 local currentSection = "Farming"
@@ -431,17 +396,17 @@ local AutoBenchEnabled = createOption(
 )
 addToSection("Farming", "AUTO BENCH", "Farming_AutoBench")
 
--- FARMING: KILL AURA (JumpKick, sin cooldown fijo)
+-- FARMING: KILL AURA (solo objetos PunchingBag)
 local KillAuraEnabled = createOption(
-    "KILL AURA", "farm strength and attack", 245,
+    "KILL AURA", "PunchingBag only", 245,
     {{remote = JumpKick, repetitions = 11}},
     0, "Farming_KillAura"
 )
 addToSection("Farming", "KILL AURA", "Farming_KillAura")
 
--- PVP: KILL AURA (JumpKick, sin cooldown fijo, interruptor independiente)
+-- PVP: KILL AURA (mismo ciclo de ataque que el Farming original)
 local PvpKillAuraEnabled = createOption(
-    "KILL AURA", "farm strength and attack", 101,
+    "KILL AURA", "attack players", 101,
     {{remote = JumpKick, repetitions = 11}},
     0, "PVP_KillAura"
 )
@@ -1249,304 +1214,6 @@ AFKToggle.MouseButton1Click:Connect(toggleAntiAFK)
 if saved.toggles.Utilities_AntiAFK == true then task.defer(toggleAntiAFK) end
 
 table.insert(controllers, stopAntiAFK)
-
--- UTILITIES: JOIN PLAYER (busca a las dos cuentas y se detiene cuando coinciden)
-local JoinOption = Instance.new("Frame")
-JoinOption.Name = "Utilities_JoinPlayer"
-JoinOption.Size = UDim2.new(1, -26, 0, 132)
-JoinOption.Position = UDim2.new(0, 13, 0, 173)
-JoinOption.BackgroundColor3 = PANEL
-JoinOption.BorderSizePixel = 0
-JoinOption.Parent = Main
-table.insert(sections.Utilities, JoinOption)
-
-local JoinIndicator = Instance.new("Frame")
-JoinIndicator.Size = UDim2.new(0, 3, 1, 0)
-JoinIndicator.BackgroundColor3 = PURPLE
-JoinIndicator.BorderSizePixel = 0
-JoinIndicator.Parent = JoinOption
-
-local JoinLabel = Instance.new("TextLabel")
-JoinLabel.Size = UDim2.new(1, -24, 0, 22)
-JoinLabel.Position = UDim2.new(0, 12, 0, 7)
-JoinLabel.BackgroundTransparency = 1
-JoinLabel.Text = "BUSCAR JOHANLORONA + ZIFERUS"
-JoinLabel.TextColor3 = TEXT
-JoinLabel.Font = Enum.Font.GothamBold
-JoinLabel.TextSize = 13
-JoinLabel.TextXAlignment = Enum.TextXAlignment.Left
-JoinLabel.Parent = JoinOption
-
-local JoinNote = Instance.new("TextLabel")
-JoinNote.Size = UDim2.new(1, -24, 0, 30)
-JoinNote.Position = UDim2.new(0, 12, 0, 31)
-JoinNote.BackgroundTransparency = 1
-JoinNote.Text = "Cambia de servidor hasta encontrar ambas cuentas en la misma instancia"
-JoinNote.TextColor3 = MUTED
-JoinNote.Font = Enum.Font.Code
-JoinNote.TextSize = 10
-JoinNote.TextWrapped = true
-JoinNote.TextXAlignment = Enum.TextXAlignment.Left
-JoinNote.Parent = JoinOption
-
-local JoinButton = Instance.new("TextButton")
-JoinButton.Size = UDim2.new(0, 92, 0, 27)
-JoinButton.Position = UDim2.new(1, -104, 0, 87)
-JoinButton.BackgroundColor3 = OFF
-JoinButton.BorderSizePixel = 0
-JoinButton.Text = "DETENER"
-JoinButton.TextColor3 = TEXT
-JoinButton.Font = Enum.Font.GothamBold
-JoinButton.TextSize = 11
-JoinButton.Parent = JoinOption
-
-local JoinStatus = Instance.new("TextLabel")
-JoinStatus.Size = UDim2.new(1, -112, 0, 42)
-JoinStatus.Position = UDim2.new(0, 12, 0, 82)
-JoinStatus.BackgroundTransparency = 1
-JoinStatus.Text = "Comprobando si ambas cuentas están en este servidor..."
-JoinStatus.TextColor3 = MUTED
-JoinStatus.Font = Enum.Font.Code
-JoinStatus.TextSize = 9
-JoinStatus.TextWrapped = true
-JoinStatus.TextXAlignment = Enum.TextXAlignment.Left
-JoinStatus.TextYAlignment = Enum.TextYAlignment.Center
-JoinStatus.Parent = JoinOption
-
-local TARGET_PLAYER_1 = "Johanlorona"
-local TARGET_PLAYER_2 = "ziferus"
-local joinBusy = false
-local autoHopEnabled = true
-local foundBothTargets = false
-local visitedServers = {}
-local retryDelay = 4
-
-local function isTargetPlayer(name)
-    name = string.lower(tostring(name or ""))
-    return name == string.lower(TARGET_PLAYER_1) or name == string.lower(TARGET_PLAYER_2)
-end
-
-local function hasBothTargets()
-    local foundFirst = false
-    local foundSecond = false
-
-    for _, currentPlayer in ipairs(Players:GetPlayers()) do
-        local name = string.lower(currentPlayer.Name)
-        if name == string.lower(TARGET_PLAYER_1) then
-            foundFirst = true
-        elseif name == string.lower(TARGET_PLAYER_2) then
-            foundSecond = true
-        end
-    end
-
-    return foundFirst and foundSecond
-end
-
-local function stopWhenBothFound()
-    if not hasBothTargets() then return false end
-
-    foundBothTargets = true
-    autoHopEnabled = false
-    joinBusy = false
-    JoinButton.Text = "ENCONTRADOS"
-    JoinButton.BackgroundColor3 = PURPLE
-    JoinIndicator.BackgroundColor3 = PURPLE
-    JoinStatus.Text = TARGET_PLAYER_1 .. " y " .. TARGET_PLAYER_2 .. " están en el mismo servidor. Búsqueda detenida."
-    return true
-end
-
-local function getExecutorRequest()
-    if type(request) == "function" then return request end
-    if type(http_request) == "function" then return http_request end
-    if syn and type(syn.request) == "function" then return syn.request end
-    return nil
-end
-
-local joinTargetPlayer
-local function scheduleAutoRetry(message)
-    joinBusy = false
-    if not autoHopEnabled or not running then return end
-    JoinStatus.Text = message .. " Reintentando automaticamente..."
-    JoinButton.Text = "DETENER"
-    JoinButton.BackgroundColor3 = OFF
-    task.delay(retryDelay, function()
-        if autoHopEnabled and running and not joinBusy then
-            joinTargetPlayer()
-        end
-    end)
-end
-
-joinTargetPlayer = function()
-    if joinBusy or not autoHopEnabled or not running then return end
-    if stopWhenBothFound() then return end
-
-    local httpRequest = getExecutorRequest()
-    if not httpRequest then
-        scheduleAutoRetry("Tu ejecutor no admite solicitudes HTTP.")
-        return
-    end
-
-    joinBusy = true
-    JoinButton.Text = "DETENER"
-    JoinButton.BackgroundColor3 = OFF
-    JoinIndicator.BackgroundColor3 = PURPLE
-    JoinStatus.Text = "Buscando una instancia que tenga ambas cuentas..."
-
-    task.spawn(function()
-        local teleportService = game:GetService("TeleportService")
-        local placeId = game.PlaceId
-        local currentJobId = game.JobId
-        local candidates = {}
-        local cursor = nil
-        local requestOk, requestError = pcall(function()
-            for page = 1, 4 do
-                if not autoHopEnabled or not running then return end
-                if stopWhenBothFound() then return end
-
-                local url = "https://games.roblox.com/v1/games/" .. tostring(placeId) .. "/servers/Public?limit=100&sortOrder=Asc"
-                if cursor then
-                    url = url .. "&cursor=" .. HttpService:UrlEncode(cursor)
-                end
-
-                local response = httpRequest({
-                    Url = url,
-                    Method = "GET",
-                    Headers = { ["Accept"] = "application/json" }
-                })
-                local status = response and tonumber(response.StatusCode)
-                if not response or not status or status < 200 or status >= 300 then
-                    error("Roblox no permitio consultar la lista de servidores")
-                end
-
-                local decodedOk, data = pcall(function()
-                    return HttpService:JSONDecode(response.Body)
-                end)
-                if not decodedOk or type(data) ~= "table" then
-                    error("Roblox devolvio una respuesta invalida")
-                end
-
-                for _, server in ipairs(data.data or {}) do
-                    local serverId = server.id and tostring(server.id)
-                    local playing = tonumber(server.playing) or 0
-                    local maxPlayers = tonumber(server.maxPlayers) or 0
-                    if serverId and serverId ~= currentJobId and not visitedServers[serverId]
-                        and maxPlayers > playing then
-                        table.insert(candidates, serverId)
-                    end
-                end
-
-                cursor = data.nextPageCursor
-                if not cursor or #candidates >= 30 then break end
-            end
-        end)
-
-        if not autoHopEnabled or not running then
-            joinBusy = false
-            return
-        end
-
-        if stopWhenBothFound() then return end
-
-        if not requestOk then
-            scheduleAutoRetry(tostring(requestError):gsub("^.-:%d+:%s*", "Error al consultar servidores:"))
-            return
-        end
-
-        if #candidates == 0 then
-            visitedServers = {}
-            scheduleAutoRetry("No se encontraron instancias nuevas disponibles.")
-            return
-        end
-
-        local totalAttempts = math.min(5, #candidates)
-        for attempt = 1, totalAttempts do
-            if not autoHopEnabled or not running then
-                joinBusy = false
-                return
-            end
-            if stopWhenBothFound() then return end
-
-            local index = math.random(1, #candidates)
-            local serverId = table.remove(candidates, index)
-            visitedServers[serverId] = true
-            JoinStatus.Text = "Revisando servidor publico " .. tostring(attempt) .. "/" .. tostring(totalAttempts) .. "..."
-
-            local teleportOk = pcall(function()
-                teleportService:TeleportToPlaceInstance(placeId, serverId, player)
-            end)
-
-            if teleportOk then
-                JoinStatus.Text = "Conectando al siguiente servidor..."
-                return
-            end
-            task.wait(0.5)
-        end
-
-        scheduleAutoRetry("No se pudo entrar a las instancias encontradas.")
-    end)
-end
-
--- Si ambas cuentas coinciden, se detiene. Si una se marcha, la búsqueda se reanuda.
-Players.PlayerAdded:Connect(function()
-    if autoHopEnabled and running then
-        task.defer(stopWhenBothFound)
-    end
-end)
-
-Players.PlayerRemoving:Connect(function(leavingPlayer)
-    if foundBothTargets and isTargetPlayer(leavingPlayer.Name) and running then
-        foundBothTargets = false
-        autoHopEnabled = true
-        JoinButton.Text = "DETENER"
-        JoinButton.BackgroundColor3 = OFF
-        JoinIndicator.BackgroundColor3 = PURPLE
-        JoinStatus.Text = "Una de las cuentas salió. Buscando nuevamente..."
-        task.delay(1, function()
-            if autoHopEnabled and running then
-                joinTargetPlayer()
-            end
-        end)
-    end
-end)
-
--- Roblox puede rechazar el teletransporte despues de que la llamada inicial haya sido aceptada.
-game:GetService("TeleportService").TeleportInitFailed:Connect(function(failedPlayer, teleportResult, errorMessage)
-    if failedPlayer ~= player or not autoHopEnabled or not running then return end
-    scheduleAutoRetry("Fallo el teletransporte: " .. tostring(errorMessage or teleportResult))
-end)
-
-JoinButton.MouseButton1Click:Connect(function()
-    if foundBothTargets then
-        if hasBothTargets() then
-            JoinStatus.Text = "Ambas cuentas siguen en este servidor. Búsqueda detenida."
-            return
-        end
-        foundBothTargets = false
-    end
-
-    autoHopEnabled = not autoHopEnabled
-    if autoHopEnabled then
-        JoinButton.Text = "DETENER"
-        JoinButton.BackgroundColor3 = OFF
-        JoinIndicator.BackgroundColor3 = PURPLE
-        JoinStatus.Text = "Búsqueda activada..."
-        joinTargetPlayer()
-    else
-        JoinButton.Text = "INICIAR"
-        JoinButton.BackgroundColor3 = PURPLE
-        JoinIndicator.BackgroundColor3 = OFF
-        joinBusy = false
-        JoinStatus.Text = "Búsqueda detenida"
-    end
-end)
-
--- Espera a que Roblox replique la lista de jugadores antes de decidir si cambia de servidor.
-task.defer(function()
-    task.wait(3)
-    if not running or not autoHopEnabled then return end
-    if stopWhenBothFound() then return end
-    joinTargetPlayer()
-end)
 
 showSection(saved.lastTab)
 
