@@ -108,7 +108,7 @@ local Version = Instance.new("TextLabel")
 Version.Size = UDim2.new(0, 40, 0, 15)
 Version.Position = UDim2.new(0, 150, 0, 19)
 Version.BackgroundTransparency = 1
-Version.Text = "v1.3333"
+Version.Text = "v1.4"
 Version.TextColor3 = PURPLE
 Version.Font = Enum.Font.GothamBold
 Version.TextSize = 10
@@ -1218,7 +1218,7 @@ if saved.toggles.Utilities_AntiAFK == true then task.defer(toggleAntiAFK) end
 
 table.insert(controllers, stopAntiAFK)
 
--- UTILITIES: INVITE ALL DOJO (envia una invitacion a cada otro jugador)
+-- UTILITIES: INVITE ALL DOJO (bucle continuo de invitaciones)
 local InviteAllOption = Instance.new("Frame")
 InviteAllOption.Name = "Utilities_InviteAllDojo"
 InviteAllOption.Size = UDim2.new(1, -26, 0, 62)
@@ -1261,20 +1261,337 @@ InviteAllButton.Size = UDim2.new(0, 72, 0, 29)
 InviteAllButton.Position = UDim2.new(1, -84, 0, 16)
 InviteAllButton.BackgroundColor3 = PURPLE
 InviteAllButton.BorderSizePixel = 0
-InviteAllButton.Text = "INVITE"
+InviteAllButton.Text = "OFF"
+InviteAllButton.BackgroundColor3 = OFF
 InviteAllButton.TextColor3 = TEXT
 InviteAllButton.Font = Enum.Font.GothamBold
 InviteAllButton.TextSize = 11
 InviteAllButton.Parent = InviteAllOption
 
-InviteAllButton.MouseButton1Click:Connect(function()
+local inviteAllActive = false
+
+local function stopInviteAllDojo()
+    inviteAllActive = false
+    if InviteAllButton.Parent then
+        InviteAllButton.Text = "OFF"
+        InviteAllButton.BackgroundColor3 = OFF
+        InviteAllIndicator.BackgroundColor3 = OFF
+    end
+end
+
+local function toggleInviteAllDojo()
     if not running then return end
-    for _, targetPlayer in ipairs(Players:GetPlayers()) do
-        if targetPlayer ~= player then
-            InviteRemote:FireServer(targetPlayer.Name)
+
+    if inviteAllActive then
+        stopInviteAllDojo()
+        return
+    end
+
+    inviteAllActive = true
+    InviteAllButton.Text = "ON"
+    InviteAllButton.BackgroundColor3 = PURPLE
+    InviteAllIndicator.BackgroundColor3 = PURPLE
+
+    task.spawn(function()
+        while inviteAllActive and running do
+            for _, targetPlayer in ipairs(Players:GetPlayers()) do
+                if not inviteAllActive or not running then break end
+                if targetPlayer ~= player and targetPlayer.Parent == Players then
+                    pcall(function()
+                        InviteRemote:FireServer(targetPlayer.Name)
+                    end)
+                    task.wait(0.15)
+                end
+            end
+            -- Pausa breve antes de volver a invitar a todos.
+            if inviteAllActive and running then
+                task.wait(0)
+            end
+        end
+    end)
+end
+
+InviteAllButton.MouseButton1Click:Connect(toggleInviteAllDojo)
+table.insert(controllers, stopInviteAllDojo)
+
+-- UTILITIES: BUSCAR ZIFERUS (cambia de servidor hasta encontrarlo)
+local ZiferusOption = Instance.new("Frame")
+ZiferusOption.Name = "Utilities_FindZiferus"
+ZiferusOption.Size = UDim2.new(1, -26, 0, 82)
+ZiferusOption.Position = UDim2.new(0, 13, 0, 245)
+ZiferusOption.BackgroundColor3 = PANEL
+ZiferusOption.BorderSizePixel = 0
+ZiferusOption.Parent = Main
+table.insert(sections.Utilities, ZiferusOption)
+
+local ZiferusIndicator = Instance.new("Frame")
+ZiferusIndicator.Size = UDim2.new(0, 3, 1, 0)
+ZiferusIndicator.BackgroundColor3 = OFF
+ZiferusIndicator.BorderSizePixel = 0
+ZiferusIndicator.Parent = ZiferusOption
+
+local ZiferusLabel = Instance.new("TextLabel")
+ZiferusLabel.Size = UDim2.new(0, 170, 0, 22)
+ZiferusLabel.Position = UDim2.new(0, 12, 0, 7)
+ZiferusLabel.BackgroundTransparency = 1
+ZiferusLabel.Text = "BUSCAR ZIFERUS"
+ZiferusLabel.TextColor3 = TEXT
+ZiferusLabel.Font = Enum.Font.GothamBold
+ZiferusLabel.TextSize = 13
+ZiferusLabel.TextXAlignment = Enum.TextXAlignment.Left
+ZiferusLabel.Parent = ZiferusOption
+
+local ZiferusNote = Instance.new("TextLabel")
+ZiferusNote.Size = UDim2.new(1, -24, 0, 17)
+ZiferusNote.Position = UDim2.new(0, 12, 0, 29)
+ZiferusNote.BackgroundTransparency = 1
+ZiferusNote.Text = "cambia de servidor hasta encontrarlo"
+ZiferusNote.TextColor3 = MUTED
+ZiferusNote.Font = Enum.Font.Code
+ZiferusNote.TextSize = 10
+ZiferusNote.TextXAlignment = Enum.TextXAlignment.Left
+ZiferusNote.Parent = ZiferusOption
+
+local ZiferusStatus = Instance.new("TextLabel")
+ZiferusStatus.Size = UDim2.new(1, -24, 0, 22)
+ZiferusStatus.Position = UDim2.new(0, 12, 0, 49)
+ZiferusStatus.BackgroundTransparency = 1
+ZiferusStatus.Text = "Búsqueda detenida"
+ZiferusStatus.TextColor3 = MUTED
+ZiferusStatus.Font = Enum.Font.Code
+ZiferusStatus.TextSize = 9
+ZiferusStatus.TextWrapped = true
+ZiferusStatus.TextXAlignment = Enum.TextXAlignment.Left
+ZiferusStatus.Parent = ZiferusOption
+
+local ZiferusButton = Instance.new("TextButton")
+ZiferusButton.Size = UDim2.new(0, 72, 0, 29)
+ZiferusButton.Position = UDim2.new(1, -84, 0, 13)
+ZiferusButton.BackgroundColor3 = OFF
+ZiferusButton.BorderSizePixel = 0
+ZiferusButton.Text = "OFF"
+ZiferusButton.TextColor3 = TEXT
+ZiferusButton.Font = Enum.Font.GothamBold
+ZiferusButton.TextSize = 11
+ZiferusButton.Parent = ZiferusOption
+
+local ZIFERUS_USERNAME = "ziferus"
+local ziferusSearchActive = false
+local ziferusSearchBusy = false
+local ziferusVisitedServers = {}
+local ziferusRetryDelay = 4
+local searchZiferus
+
+local function hasZiferusInServer()
+    for _, currentPlayer in ipairs(Players:GetPlayers()) do
+        if string.lower(currentPlayer.Name) == ZIFERUS_USERNAME then
+            return true
         end
     end
+    return false
+end
+
+local function stopZiferusSearch(found)
+    ziferusSearchActive = false
+    ziferusSearchBusy = false
+    saveToggle("Utilities_FindZiferus", false)
+    if ZiferusButton.Parent then
+        ZiferusButton.Text = found and "FOUND" or "OFF"
+        ZiferusButton.BackgroundColor3 = found and PURPLE or OFF
+        ZiferusIndicator.BackgroundColor3 = found and PURPLE or OFF
+        ZiferusStatus.Text = found and "¡Ziferus encontrado en este servidor!" or "Búsqueda detenida"
+    end
+end
+
+local function getZiferusRequest()
+    if type(request) == "function" then return request end
+    if type(http_request) == "function" then return http_request end
+    if syn and type(syn.request) == "function" then return syn.request end
+    return nil
+end
+
+local function retryZiferusSearch(message)
+    ziferusSearchBusy = false
+    if not ziferusSearchActive or not running then return end
+    ZiferusStatus.Text = tostring(message) .. " Reintentando..."
+    task.delay(ziferusRetryDelay, function()
+        if ziferusSearchActive and running and not ziferusSearchBusy then
+            searchZiferus()
+        end
+    end)
+end
+
+searchZiferus = function()
+    if ziferusSearchBusy or not ziferusSearchActive or not running then return end
+    if hasZiferusInServer() then
+        stopZiferusSearch(true)
+        return
+    end
+
+    local httpRequest = getZiferusRequest()
+    if not httpRequest then
+        retryZiferusSearch("Tu ejecutor no admite solicitudes HTTP.")
+        return
+    end
+
+    ziferusSearchBusy = true
+    ZiferusButton.Text = "ON"
+    ZiferusButton.BackgroundColor3 = PURPLE
+    ZiferusIndicator.BackgroundColor3 = PURPLE
+    ZiferusStatus.Text = "Buscando a Ziferus en servidores públicos..."
+
+    task.spawn(function()
+        local teleportService = game:GetService("TeleportService")
+        local placeId = game.PlaceId
+        local currentJobId = game.JobId
+        local candidates = {}
+        local cursor = nil
+
+        local requestOk, requestError = pcall(function()
+            for page = 1, 4 do
+                if not ziferusSearchActive or not running then return end
+                if hasZiferusInServer() then
+                    stopZiferusSearch(true)
+                    return
+                end
+
+                local url = "https://games.roblox.com/v1/games/" .. tostring(placeId) .. "/servers/Public?limit=100&sortOrder=Asc"
+                if cursor then
+                    url = url .. "&cursor=" .. HttpService:UrlEncode(cursor)
+                end
+
+                local response = httpRequest({
+                    Url = url,
+                    Method = "GET",
+                    Headers = { ["Accept"] = "application/json" }
+                })
+                local status = response and tonumber(response.StatusCode)
+                if not response or not status or status < 200 or status >= 300 then
+                    error("Roblox no permitió consultar la lista de servidores")
+                end
+
+                local decodedOk, data = pcall(function()
+                    return HttpService:JSONDecode(response.Body)
+                end)
+                if not decodedOk or type(data) ~= "table" then
+                    error("Roblox devolvió una respuesta inválida")
+                end
+
+                for _, server in ipairs(data.data or {}) do
+                    local serverId = server.id and tostring(server.id)
+                    local playing = tonumber(server.playing) or 0
+                    local maxPlayers = tonumber(server.maxPlayers) or 0
+                    if serverId and serverId ~= currentJobId and not ziferusVisitedServers[serverId]
+                        and maxPlayers > playing then
+                        table.insert(candidates, serverId)
+                    end
+                end
+
+                cursor = data.nextPageCursor
+                if not cursor or #candidates >= 30 then break end
+            end
+        end)
+
+        if not ziferusSearchActive or not running then
+            ziferusSearchBusy = false
+            return
+        end
+        if hasZiferusInServer() then
+            stopZiferusSearch(true)
+            return
+        end
+        if not requestOk then
+            retryZiferusSearch(tostring(requestError):gsub("^.-:%d+:%s*", "Error al consultar servidores:"))
+            return
+        end
+        if #candidates == 0 then
+            ziferusVisitedServers = {}
+            retryZiferusSearch("No hay servidores nuevos disponibles.")
+            return
+        end
+
+        local totalAttempts = math.min(5, #candidates)
+        for attempt = 1, totalAttempts do
+            if not ziferusSearchActive or not running then
+                ziferusSearchBusy = false
+                return
+            end
+            if hasZiferusInServer() then
+                stopZiferusSearch(true)
+                return
+            end
+
+            local index = math.random(1, #candidates)
+            local serverId = table.remove(candidates, index)
+            ziferusVisitedServers[serverId] = true
+            ZiferusStatus.Text = "Cambiando de servidor " .. tostring(attempt) .. "/" .. tostring(totalAttempts) .. "..."
+
+            local teleportOk = pcall(function()
+                teleportService:TeleportToPlaceInstance(placeId, serverId, player)
+            end)
+            if teleportOk then
+                ZiferusStatus.Text = "Conectando... buscando a Ziferus"
+                task.delay(15, function()
+                    if ziferusSearchActive and running and ziferusSearchBusy and game.JobId == currentJobId then
+                        retryZiferusSearch("No se completó el cambio de servidor.")
+                    end
+                end)
+                return
+            end
+            task.wait(0.5)
+        end
+
+        retryZiferusSearch("No se pudo entrar a los servidores encontrados.")
+    end)
+end
+
+local function toggleZiferusSearch()
+    if not running then return end
+    if ziferusSearchActive then
+        stopZiferusSearch(false)
+        return
+    end
+
+    ziferusSearchActive = true
+    saveToggle("Utilities_FindZiferus", true)
+    ZiferusButton.Text = "ON"
+    ZiferusButton.BackgroundColor3 = PURPLE
+    ZiferusIndicator.BackgroundColor3 = PURPLE
+    if hasZiferusInServer() then
+        stopZiferusSearch(true)
+    else
+        ZiferusStatus.Text = "Búsqueda activada..."
+        searchZiferus()
+    end
+end
+
+ZiferusButton.MouseButton1Click:Connect(toggleZiferusSearch)
+Players.PlayerAdded:Connect(function(joinedPlayer)
+    if ziferusSearchActive and string.lower(joinedPlayer.Name) == ZIFERUS_USERNAME then
+        stopZiferusSearch(true)
+    end
 end)
+
+game:GetService("TeleportService").TeleportInitFailed:Connect(function(failedPlayer, teleportResult, errorMessage)
+    if failedPlayer ~= player or not ziferusSearchActive or not running then return end
+    retryZiferusSearch("Falló el teletransporte: " .. tostring(errorMessage or teleportResult))
+end)
+
+table.insert(controllers, function()
+    if ziferusSearchActive then stopZiferusSearch(false) end
+end)
+
+if saved.toggles.Utilities_FindZiferus == true then
+    task.defer(function()
+        if running and not ziferusSearchActive then
+            ziferusSearchActive = true
+            ZiferusButton.Text = "ON"
+            ZiferusButton.BackgroundColor3 = PURPLE
+            ZiferusIndicator.BackgroundColor3 = PURPLE
+            searchZiferus()
+        end
+    end)
+end
 
 showSection(saved.lastTab)
 
