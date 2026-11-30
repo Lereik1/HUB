@@ -108,7 +108,7 @@ local Version = Instance.new("TextLabel")
 Version.Size = UDim2.new(0, 40, 0, 15)
 Version.Position = UDim2.new(0, 150, 0, 19)
 Version.BackgroundTransparency = 1
-Version.Text = "v1.3333"
+Version.Text = "v2.0"
 Version.TextColor3 = PURPLE
 Version.Font = Enum.Font.GothamBold
 Version.TextSize = 10
@@ -299,6 +299,7 @@ end
 local sections = { Farming = {}, PVP = {}, Utilities = {} }
 local tabs = {}
 local currentSection = "Farming"
+local UtilitiesScroll
 
 local function addToSection(section, name, identifier)
     local item = Main:FindFirstChild(name)
@@ -348,6 +349,7 @@ local function showSection(section)
     saved.lastTab = section
     saveSettings()
     PVPScroll.Visible = (section == "PVP")
+    UtilitiesScroll.Visible = (section == "Utilities")
     for name, items in pairs(sections) do
         for _, option in ipairs(items) do
             option.Visible = (name == section)
@@ -1652,6 +1654,238 @@ AntiJoinButton.MouseButton1Click:Connect(function()
         AntiJoinButton.Text = "VER"
     end
 end)
+
+-- UTILITIES: SOLO MODE (ocultacion local de los demas jugadores)
+-- Solo afecta lo que dibuja/simula este cliente; no los elimina de Players ni
+-- cambia las colisiones autoritativas del servidor.
+local SoloOption = Instance.new("Frame")
+SoloOption.Name = "Utilities_SoloMode"
+SoloOption.Size = UDim2.new(1, -26, 0, 70)
+SoloOption.Position = UDim2.new(0, 13, 0, 407)
+SoloOption.BackgroundColor3 = PANEL
+SoloOption.BorderSizePixel = 0
+SoloOption.Parent = Main
+table.insert(sections.Utilities, SoloOption)
+
+local SoloIndicator = Instance.new("Frame")
+SoloIndicator.Size = UDim2.new(0, 3, 1, 0)
+SoloIndicator.BackgroundColor3 = OFF
+SoloIndicator.BorderSizePixel = 0
+SoloIndicator.Parent = SoloOption
+
+local SoloLabel = Instance.new("TextLabel")
+SoloLabel.Size = UDim2.new(0, 170, 0, 23)
+SoloLabel.Position = UDim2.new(0, 12, 0, 7)
+SoloLabel.BackgroundTransparency = 1
+SoloLabel.Text = "SOLO MODE"
+SoloLabel.TextColor3 = TEXT
+SoloLabel.Font = Enum.Font.GothamBold
+SoloLabel.TextSize = 13
+SoloLabel.TextXAlignment = Enum.TextXAlignment.Left
+SoloLabel.Parent = SoloOption
+
+local SoloNote = Instance.new("TextLabel")
+SoloNote.Size = UDim2.new(1, -24, 0, 30)
+SoloNote.Position = UDim2.new(0, 12, 0, 31)
+SoloNote.BackgroundTransparency = 1
+SoloNote.Text = "hide players + local collision off"
+SoloNote.TextColor3 = MUTED
+SoloNote.Font = Enum.Font.Code
+SoloNote.TextSize = 9
+SoloNote.TextWrapped = true
+SoloNote.TextXAlignment = Enum.TextXAlignment.Left
+SoloNote.Parent = SoloOption
+
+local SoloButton = Instance.new("TextButton")
+SoloButton.Size = UDim2.new(0, 56, 0, 29)
+SoloButton.Position = UDim2.new(1, -68, 0, 17)
+SoloButton.BackgroundColor3 = OFF
+SoloButton.BorderSizePixel = 0
+SoloButton.Text = "OFF"
+SoloButton.TextColor3 = TEXT
+SoloButton.Font = Enum.Font.GothamBold
+SoloButton.TextSize = 12
+SoloButton.Parent = SoloOption
+
+local soloActive = false
+local soloPlayerAddedConnection
+local soloPlayerRemovingConnection
+local soloSimulationConnection
+local soloCharacterConnections = {}
+local soloDescendantConnections = {}
+local soloSaved = {}
+
+local function restoreSoloCharacter(otherPlayer)
+    local record = soloSaved[otherPlayer]
+    if not record then return end
+    if record.descendantConnection then
+        record.descendantConnection:Disconnect()
+        record.descendantConnection = nil
+    end
+    for instance, values in pairs(record.instances) do
+        if instance and instance.Parent then
+            pcall(function()
+                if instance:IsA("BasePart") then
+                    instance.LocalTransparencyModifier = values.localTransparency
+                    instance.CanCollide = values.canCollide
+                elseif instance:IsA("Decal") or instance:IsA("Texture") then
+                    instance.Transparency = values.transparency
+                elseif instance:IsA("ParticleEmitter") or instance:IsA("Trail")
+                    or instance:IsA("Beam") then
+                    instance.Enabled = values.enabled
+                elseif instance:IsA("Humanoid") then
+                    instance.DisplayDistanceType = values.displayDistanceType
+                    instance.NameDisplayDistance = values.nameDisplayDistance
+                    instance.HealthDisplayDistance = values.healthDisplayDistance
+                end
+            end)
+        end
+    end
+    soloSaved[otherPlayer] = nil
+end
+
+local function hideSoloInstance(record, instance)
+    if not soloActive or not instance or record.instances[instance] then return end
+    local ok = pcall(function()
+        if instance:IsA("BasePart") then
+            record.instances[instance] = {
+                localTransparency = instance.LocalTransparencyModifier,
+                canCollide = instance.CanCollide,
+            }
+            instance.LocalTransparencyModifier = 1
+            instance.CanCollide = false
+        elseif instance:IsA("Decal") or instance:IsA("Texture") then
+            record.instances[instance] = { transparency = instance.Transparency }
+            instance.Transparency = 1
+        elseif instance:IsA("ParticleEmitter") or instance:IsA("Trail")
+            or instance:IsA("Beam") then
+            record.instances[instance] = { enabled = instance.Enabled }
+            instance.Enabled = false
+        elseif instance:IsA("Humanoid") then
+            record.instances[instance] = {
+                displayDistanceType = instance.DisplayDistanceType,
+                nameDisplayDistance = instance.NameDisplayDistance,
+                healthDisplayDistance = instance.HealthDisplayDistance,
+            }
+            instance.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+            instance.NameDisplayDistance = 0
+            instance.HealthDisplayDistance = 0
+        end
+    end)
+    if not ok then record.instances[instance] = nil end
+end
+
+local function hideSoloCharacter(otherPlayer, character)
+    if not soloActive or otherPlayer == player or not character then return end
+    restoreSoloCharacter(otherPlayer)
+    local record = { instances = {}, descendantConnection = nil }
+    soloSaved[otherPlayer] = record
+    for _, descendant in ipairs(character:GetDescendants()) do
+        hideSoloInstance(record, descendant)
+    end
+    hideSoloInstance(record, character)
+    record.descendantConnection = character.DescendantAdded:Connect(function(descendant)
+        hideSoloInstance(record, descendant)
+    end)
+end
+
+local function bindSoloPlayer(otherPlayer)
+    if otherPlayer == player or soloCharacterConnections[otherPlayer] then return end
+    soloCharacterConnections[otherPlayer] = otherPlayer.CharacterAdded:Connect(function(character)
+        task.defer(hideSoloCharacter, otherPlayer, character)
+    end)
+    if otherPlayer.Character then
+        hideSoloCharacter(otherPlayer, otherPlayer.Character)
+    end
+end
+
+local function stopSoloMode()
+    soloActive = false
+    if soloPlayerAddedConnection then soloPlayerAddedConnection:Disconnect(); soloPlayerAddedConnection = nil end
+    if soloPlayerRemovingConnection then soloPlayerRemovingConnection:Disconnect(); soloPlayerRemovingConnection = nil end
+    if soloSimulationConnection then soloSimulationConnection:Disconnect(); soloSimulationConnection = nil end
+    for otherPlayer, connection in pairs(soloCharacterConnections) do
+        connection:Disconnect()
+        soloCharacterConnections[otherPlayer] = nil
+        restoreSoloCharacter(otherPlayer)
+    end
+    for otherPlayer in pairs(soloSaved) do restoreSoloCharacter(otherPlayer) end
+    SoloButton.Text = "OFF"
+    SoloButton.BackgroundColor3 = OFF
+    SoloIndicator.BackgroundColor3 = OFF
+end
+
+local function toggleSoloMode()
+    if not running then return end
+    if soloActive then
+        stopSoloMode()
+        saveToggle("Utilities_SoloMode", false)
+        SoloNote.Text = "players visible again (local only)"
+        return
+    end
+    soloActive = true
+    for _, otherPlayer in ipairs(Players:GetPlayers()) do bindSoloPlayer(otherPlayer) end
+    soloPlayerAddedConnection = Players.PlayerAdded:Connect(bindSoloPlayer)
+    soloPlayerRemovingConnection = Players.PlayerRemoving:Connect(function(leavingPlayer)
+        local connection = soloCharacterConnections[leavingPlayer]
+        if connection then connection:Disconnect(); soloCharacterConnections[leavingPlayer] = nil end
+        restoreSoloCharacter(leavingPlayer)
+    end)
+    -- Reaplica valores localmente para evitar que una actualizacion visual los restaure.
+    soloSimulationConnection = RunService.PreSimulation:Connect(function()
+        if not soloActive then return end
+        for _, record in pairs(soloSaved) do
+            for instance in pairs(record.instances) do
+                if instance and instance.Parent then
+                    pcall(function()
+                        if instance:IsA("BasePart") then
+                            instance.LocalTransparencyModifier = 1
+                            instance.CanCollide = false
+                        elseif instance:IsA("Decal") or instance:IsA("Texture") then
+                            instance.Transparency = 1
+                        elseif instance:IsA("ParticleEmitter") or instance:IsA("Trail")
+                            or instance:IsA("Beam") then
+                            instance.Enabled = false
+                        elseif instance:IsA("Humanoid") then
+                            instance.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+                            instance.NameDisplayDistance = 0
+                            instance.HealthDisplayDistance = 0
+                        end
+                    end)
+                end
+            end
+        end
+    end)
+    SoloButton.Text = "ON"
+    SoloButton.BackgroundColor3 = PURPLE
+    SoloIndicator.BackgroundColor3 = PURPLE
+    SoloNote.Text = "players hidden locally; server still sees them"
+    saveToggle("Utilities_SoloMode", true)
+end
+
+SoloButton.MouseButton1Click:Connect(toggleSoloMode)
+if saved.toggles.Utilities_SoloMode == true then task.defer(toggleSoloMode) end
+table.insert(controllers, stopSoloMode)
+
+-- Scroll propio de Utilities para que las opciones nuevas no queden fuera del HUB.
+UtilitiesScroll = Instance.new("ScrollingFrame")
+UtilitiesScroll.Name = "UtilitiesScroll"
+UtilitiesScroll.Size = UDim2.new(1, 0, 0, 285)
+UtilitiesScroll.Position = UDim2.new(0, 0, 0, 94)
+UtilitiesScroll.BackgroundTransparency = 1
+UtilitiesScroll.BorderSizePixel = 0
+UtilitiesScroll.ScrollBarThickness = 3
+UtilitiesScroll.ScrollBarImageColor3 = PURPLE
+UtilitiesScroll.ScrollingDirection = Enum.ScrollingDirection.Y
+UtilitiesScroll.CanvasSize = UDim2.new(0, 0, 0, 390)
+UtilitiesScroll.Visible = false
+UtilitiesScroll.Parent = Main
+for _, option in ipairs(sections.Utilities) do
+    local originalY = option.Position.Y.Offset
+    option.Position = UDim2.new(0, 13, 0, originalY - 94)
+    option.Parent = UtilitiesScroll
+end
+UtilitiesScroll.CanvasSize = UDim2.new(0, 0, 0, 407 + 70 - 94 + 12)
 
 if saved.toggles.Utilities_FindZiferus == true then
     task.defer(function()
