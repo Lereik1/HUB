@@ -7,6 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local InviteRemote = ReplicatedStorage:WaitForChild("Invite")
 
 local JumpKick = Remotes:WaitForChild("JumpKick")
 local HandKick = Remotes:WaitForChild("HandKick")
@@ -1216,6 +1217,64 @@ AFKToggle.MouseButton1Click:Connect(toggleAntiAFK)
 if saved.toggles.Utilities_AntiAFK == true then task.defer(toggleAntiAFK) end
 
 table.insert(controllers, stopAntiAFK)
+
+-- UTILITIES: INVITE ALL DOJO (envia una invitacion a cada otro jugador)
+local InviteAllOption = Instance.new("Frame")
+InviteAllOption.Name = "Utilities_InviteAllDojo"
+InviteAllOption.Size = UDim2.new(1, -26, 0, 62)
+InviteAllOption.Position = UDim2.new(0, 13, 0, 173)
+InviteAllOption.BackgroundColor3 = PANEL
+InviteAllOption.BorderSizePixel = 0
+InviteAllOption.Parent = Main
+table.insert(sections.Utilities, InviteAllOption)
+
+local InviteAllIndicator = Instance.new("Frame")
+InviteAllIndicator.Size = UDim2.new(0, 3, 1, 0)
+InviteAllIndicator.BackgroundColor3 = OFF
+InviteAllIndicator.BorderSizePixel = 0
+InviteAllIndicator.Parent = InviteAllOption
+
+local InviteAllLabel = Instance.new("TextLabel")
+InviteAllLabel.Size = UDim2.new(0, 170, 0, 24)
+InviteAllLabel.Position = UDim2.new(0, 12, 0, 9)
+InviteAllLabel.BackgroundTransparency = 1
+InviteAllLabel.Text = "INVITE ALL DOJO"
+InviteAllLabel.TextColor3 = TEXT
+InviteAllLabel.Font = Enum.Font.GothamBold
+InviteAllLabel.TextSize = 13
+InviteAllLabel.TextXAlignment = Enum.TextXAlignment.Left
+InviteAllLabel.Parent = InviteAllOption
+
+local InviteAllNote = Instance.new("TextLabel")
+InviteAllNote.Size = UDim2.new(0, 175, 0, 18)
+InviteAllNote.Position = UDim2.new(0, 12, 0, 32)
+InviteAllNote.BackgroundTransparency = 1
+InviteAllNote.Text = "invite every player"
+InviteAllNote.TextColor3 = MUTED
+InviteAllNote.Font = Enum.Font.Code
+InviteAllNote.TextSize = 11
+InviteAllNote.TextXAlignment = Enum.TextXAlignment.Left
+InviteAllNote.Parent = InviteAllOption
+
+local InviteAllButton = Instance.new("TextButton")
+InviteAllButton.Size = UDim2.new(0, 72, 0, 29)
+InviteAllButton.Position = UDim2.new(1, -84, 0, 16)
+InviteAllButton.BackgroundColor3 = PURPLE
+InviteAllButton.BorderSizePixel = 0
+InviteAllButton.Text = "INVITE"
+InviteAllButton.TextColor3 = TEXT
+InviteAllButton.Font = Enum.Font.GothamBold
+InviteAllButton.TextSize = 11
+InviteAllButton.Parent = InviteAllOption
+
+InviteAllButton.MouseButton1Click:Connect(function()
+    if not running then return end
+    for _, targetPlayer in ipairs(Players:GetPlayers()) do
+        if targetPlayer ~= player then
+            InviteRemote:FireServer(targetPlayer.Name)
+        end
+    end
+end)
 
 showSection(saved.lastTab)
 
