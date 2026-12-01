@@ -1583,289 +1583,155 @@ table.insert(controllers, function()
     if ziferusSearchActive then stopZiferusSearch(false) end
 end)
 
--- UTILITIES: ANTI JOIN (guia de privacidad de Roblox)
--- Un LocalScript no puede ocultar una instancia publica ni bloquear su lista de servidores.
--- Este boton facilita copiar la configuracion de privacidad que limita las uniones desde el perfil.
-local AntiJoinOption = Instance.new("Frame")
-AntiJoinOption.Name = "Utilities_AntiJoin"
-AntiJoinOption.Size = UDim2.new(1, -26, 0, 48)
-AntiJoinOption.Position = UDim2.new(0, 13, 0, 335)
-AntiJoinOption.BackgroundColor3 = PANEL
-AntiJoinOption.BorderSizePixel = 0
-AntiJoinOption.Parent = Main
-table.insert(sections.Utilities, AntiJoinOption)
+-- UTILITIES: BLOCK DOJO INVITES (filtro local de ventanas de invitacion)
+-- En este script, ReplicatedStorage.Invite solo se usa con FireServer para
+-- enviar invitaciones; no hay OnClientEvent entrante que permita bloquearlas
+-- antes de que el juego las procese. Este filtro oculta popups reconocibles.
+local BlockInvitesOption = Instance.new("Frame")
+BlockInvitesOption.Name = "Utilities_BlockDojoInvites"
+BlockInvitesOption.Size = UDim2.new(1, -26, 0, 62)
+BlockInvitesOption.Position = UDim2.new(0, 13, 0, 335)
+BlockInvitesOption.BackgroundColor3 = PANEL
+BlockInvitesOption.BorderSizePixel = 0
+BlockInvitesOption.Parent = Main
+table.insert(sections.Utilities, BlockInvitesOption)
 
-local AntiJoinIndicator = Instance.new("Frame")
-AntiJoinIndicator.Size = UDim2.new(0, 3, 1, 0)
-AntiJoinIndicator.BackgroundColor3 = OFF
-AntiJoinIndicator.BorderSizePixel = 0
-AntiJoinIndicator.Parent = AntiJoinOption
+local BlockInvitesIndicator = Instance.new("Frame")
+BlockInvitesIndicator.Size = UDim2.new(0, 3, 1, 0)
+BlockInvitesIndicator.BackgroundColor3 = OFF
+BlockInvitesIndicator.BorderSizePixel = 0
+BlockInvitesIndicator.Parent = BlockInvitesOption
 
-local AntiJoinLabel = Instance.new("TextLabel")
-AntiJoinLabel.Size = UDim2.new(0, 150, 0, 21)
-AntiJoinLabel.Position = UDim2.new(0, 12, 0, 4)
-AntiJoinLabel.BackgroundTransparency = 1
-AntiJoinLabel.Text = "ANTI JOIN"
-AntiJoinLabel.TextColor3 = TEXT
-AntiJoinLabel.Font = Enum.Font.GothamBold
-AntiJoinLabel.TextSize = 13
-AntiJoinLabel.TextXAlignment = Enum.TextXAlignment.Left
-AntiJoinLabel.Parent = AntiJoinOption
+local BlockInvitesLabel = Instance.new("TextLabel")
+BlockInvitesLabel.Size = UDim2.new(0, 170, 0, 24)
+BlockInvitesLabel.Position = UDim2.new(0, 12, 0, 9)
+BlockInvitesLabel.BackgroundTransparency = 1
+BlockInvitesLabel.Text = "BLOCK DOJO INVITES"
+BlockInvitesLabel.TextColor3 = TEXT
+BlockInvitesLabel.Font = Enum.Font.GothamBold
+BlockInvitesLabel.TextSize = 12
+BlockInvitesLabel.TextXAlignment = Enum.TextXAlignment.Left
+BlockInvitesLabel.Parent = BlockInvitesOption
 
-local AntiJoinNote = Instance.new("TextLabel")
-AntiJoinNote.Size = UDim2.new(1, -105, 0, 17)
-AntiJoinNote.Position = UDim2.new(0, 12, 0, 25)
-AntiJoinNote.BackgroundTransparency = 1
-AntiJoinNote.Text = "copy privacy instructions"
-AntiJoinNote.TextColor3 = MUTED
-AntiJoinNote.Font = Enum.Font.Code
-AntiJoinNote.TextSize = 9
-AntiJoinNote.TextXAlignment = Enum.TextXAlignment.Left
-AntiJoinNote.TextTruncate = Enum.TextTruncate.AtEnd
-AntiJoinNote.Parent = AntiJoinOption
+local BlockInvitesNote = Instance.new("TextLabel")
+BlockInvitesNote.Size = UDim2.new(0, 175, 0, 18)
+BlockInvitesNote.Position = UDim2.new(0, 12, 0, 32)
+BlockInvitesNote.BackgroundTransparency = 1
+BlockInvitesNote.Text = "hide invite popups locally"
+BlockInvitesNote.TextColor3 = MUTED
+BlockInvitesNote.Font = Enum.Font.Code
+BlockInvitesNote.TextSize = 10
+BlockInvitesNote.TextXAlignment = Enum.TextXAlignment.Left
+BlockInvitesNote.Parent = BlockInvitesOption
 
-local AntiJoinButton = Instance.new("TextButton")
-AntiJoinButton.Size = UDim2.new(0, 72, 0, 27)
-AntiJoinButton.Position = UDim2.new(1, -84, 0, 10)
-AntiJoinButton.BackgroundColor3 = OFF
-AntiJoinButton.BorderSizePixel = 0
-AntiJoinButton.Text = "COPIAR"
-AntiJoinButton.TextColor3 = TEXT
-AntiJoinButton.Font = Enum.Font.GothamBold
-AntiJoinButton.TextSize = 10
-AntiJoinButton.Parent = AntiJoinOption
+local BlockInvitesButton = Instance.new("TextButton")
+BlockInvitesButton.Size = UDim2.new(0, 56, 0, 29)
+BlockInvitesButton.Position = UDim2.new(1, -68, 0, 16)
+BlockInvitesButton.BackgroundColor3 = OFF
+BlockInvitesButton.BorderSizePixel = 0
+BlockInvitesButton.Text = "OFF"
+BlockInvitesButton.TextColor3 = TEXT
+BlockInvitesButton.Font = Enum.Font.GothamBold
+BlockInvitesButton.TextSize = 12
+BlockInvitesButton.Parent = BlockInvitesOption
 
-AntiJoinButton.MouseButton1Click:Connect(function()
-    local instructions = "Roblox > Settings > Privacy > Who can join me in experiences > No one. " ..
-        "Esto limita las uniones desde tu perfil, pero NO oculta tu servidor publico de la lista de servidores. " ..
-        "Para impedir de verdad que entren, usa un servidor privado o un sistema de acceso controlado desde el servidor del juego."
-    local clipboard = setclipboard or toclipboard
-    if type(clipboard) == "function" then
-        local ok = pcall(clipboard, instructions)
-        if ok then
-            AntiJoinNote.Text = "Instrucciones copiadas; no oculta servidores publicos"
-            AntiJoinButton.Text = "COPIADO"
-            AntiJoinIndicator.BackgroundColor3 = PURPLE
-        else
-            AntiJoinNote.Text = "No se pudo copiar; revisa la privacidad de Roblox"
-        end
-    else
-        AntiJoinNote.Text = "Ajustes > Privacidad > Quien puede unirse: Nadie"
-        AntiJoinButton.Text = "VER"
+local blockInvitesActive = false
+local blockInvitesConnection
+local hiddenInviteGui = {}
+local inviteKeywords = {
+    "dojo invite", "dojo invitation", "dojo request", "invite", "invitation",
+    "invitacion", "invitación", "invitar",
+}
+
+local function containsInviteText(text)
+    text = string.lower(tostring(text or ""))
+    for _, keyword in ipairs(inviteKeywords) do
+        if string.find(text, keyword, 1, true) then return true end
     end
-end)
-
--- UTILITIES: SOLO MODE (ocultacion local de los demas jugadores)
--- Solo afecta lo que dibuja/simula este cliente; no los elimina de Players ni
--- cambia las colisiones autoritativas del servidor.
-local SoloOption = Instance.new("Frame")
-SoloOption.Name = "Utilities_SoloMode"
-SoloOption.Size = UDim2.new(1, -26, 0, 70)
-SoloOption.Position = UDim2.new(0, 13, 0, 407)
-SoloOption.BackgroundColor3 = PANEL
-SoloOption.BorderSizePixel = 0
-SoloOption.Parent = Main
-table.insert(sections.Utilities, SoloOption)
-
-local SoloIndicator = Instance.new("Frame")
-SoloIndicator.Size = UDim2.new(0, 3, 1, 0)
-SoloIndicator.BackgroundColor3 = OFF
-SoloIndicator.BorderSizePixel = 0
-SoloIndicator.Parent = SoloOption
-
-local SoloLabel = Instance.new("TextLabel")
-SoloLabel.Size = UDim2.new(0, 170, 0, 23)
-SoloLabel.Position = UDim2.new(0, 12, 0, 7)
-SoloLabel.BackgroundTransparency = 1
-SoloLabel.Text = "SOLO MODE"
-SoloLabel.TextColor3 = TEXT
-SoloLabel.Font = Enum.Font.GothamBold
-SoloLabel.TextSize = 13
-SoloLabel.TextXAlignment = Enum.TextXAlignment.Left
-SoloLabel.Parent = SoloOption
-
-local SoloNote = Instance.new("TextLabel")
-SoloNote.Size = UDim2.new(1, -24, 0, 30)
-SoloNote.Position = UDim2.new(0, 12, 0, 31)
-SoloNote.BackgroundTransparency = 1
-SoloNote.Text = "hide players + local collision off"
-SoloNote.TextColor3 = MUTED
-SoloNote.Font = Enum.Font.Code
-SoloNote.TextSize = 9
-SoloNote.TextWrapped = true
-SoloNote.TextXAlignment = Enum.TextXAlignment.Left
-SoloNote.Parent = SoloOption
-
-local SoloButton = Instance.new("TextButton")
-SoloButton.Size = UDim2.new(0, 56, 0, 29)
-SoloButton.Position = UDim2.new(1, -68, 0, 17)
-SoloButton.BackgroundColor3 = OFF
-SoloButton.BorderSizePixel = 0
-SoloButton.Text = "OFF"
-SoloButton.TextColor3 = TEXT
-SoloButton.Font = Enum.Font.GothamBold
-SoloButton.TextSize = 12
-SoloButton.Parent = SoloOption
-
-local soloActive = false
-local soloPlayerAddedConnection
-local soloPlayerRemovingConnection
-local soloSimulationConnection
-local soloCharacterConnections = {}
-local soloDescendantConnections = {}
-local soloSaved = {}
-
-local function restoreSoloCharacter(otherPlayer)
-    local record = soloSaved[otherPlayer]
-    if not record then return end
-    if record.descendantConnection then
-        record.descendantConnection:Disconnect()
-        record.descendantConnection = nil
-    end
-    for instance, values in pairs(record.instances) do
-        if instance and instance.Parent then
-            pcall(function()
-                if instance:IsA("BasePart") then
-                    instance.LocalTransparencyModifier = values.localTransparency
-                    instance.CanCollide = values.canCollide
-                elseif instance:IsA("Decal") or instance:IsA("Texture") then
-                    instance.Transparency = values.transparency
-                elseif instance:IsA("ParticleEmitter") or instance:IsA("Trail")
-                    or instance:IsA("Beam") then
-                    instance.Enabled = values.enabled
-                elseif instance:IsA("Humanoid") then
-                    instance.DisplayDistanceType = values.displayDistanceType
-                    instance.NameDisplayDistance = values.nameDisplayDistance
-                    instance.HealthDisplayDistance = values.healthDisplayDistance
-                end
-            end)
-        end
-    end
-    soloSaved[otherPlayer] = nil
+    return false
 end
 
-local function hideSoloInstance(record, instance)
-    if not soloActive or not instance or record.instances[instance] then return end
-    local ok = pcall(function()
-        if instance:IsA("BasePart") then
-            record.instances[instance] = {
-                localTransparency = instance.LocalTransparencyModifier,
-                canCollide = instance.CanCollide,
-            }
-            instance.LocalTransparencyModifier = 1
-            instance.CanCollide = false
-        elseif instance:IsA("Decal") or instance:IsA("Texture") then
-            record.instances[instance] = { transparency = instance.Transparency }
-            instance.Transparency = 1
-        elseif instance:IsA("ParticleEmitter") or instance:IsA("Trail")
-            or instance:IsA("Beam") then
-            record.instances[instance] = { enabled = instance.Enabled }
-            instance.Enabled = false
-        elseif instance:IsA("Humanoid") then
-            record.instances[instance] = {
-                displayDistanceType = instance.DisplayDistanceType,
-                nameDisplayDistance = instance.NameDisplayDistance,
-                healthDisplayDistance = instance.HealthDisplayDistance,
-            }
-            instance.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-            instance.NameDisplayDistance = 0
-            instance.HealthDisplayDistance = 0
+local function findInviteGui(instance)
+    if not instance or not instance:IsA("GuiObject") then return nil end
+    local node = instance
+    for _ = 1, 5 do
+        if not node or node == playerGui then break end
+        if node:IsA("ScreenGui") then break end
+        if node:IsA("Frame") or node:IsA("ImageButton") or node:IsA("ImageLabel") then
+            return node
+        end
+        node = node.Parent
+    end
+    return instance
+end
+
+local function inspectInviteGui(instance)
+    if not blockInvitesActive or not instance or not instance.Parent then return end
+    if instance:IsDescendantOf(ScreenGui) then return end
+    local textMatch = false
+    pcall(function()
+        if instance:IsA("TextLabel") or instance:IsA("TextButton") or instance:IsA("TextBox") then
+            textMatch = containsInviteText(instance.Text)
         end
     end)
-    if not ok then record.instances[instance] = nil end
-end
-
-local function hideSoloCharacter(otherPlayer, character)
-    if not soloActive or otherPlayer == player or not character then return end
-    restoreSoloCharacter(otherPlayer)
-    local record = { instances = {}, descendantConnection = nil }
-    soloSaved[otherPlayer] = record
-    for _, descendant in ipairs(character:GetDescendants()) do
-        hideSoloInstance(record, descendant)
-    end
-    hideSoloInstance(record, character)
-    record.descendantConnection = character.DescendantAdded:Connect(function(descendant)
-        hideSoloInstance(record, descendant)
-    end)
-end
-
-local function bindSoloPlayer(otherPlayer)
-    if otherPlayer == player or soloCharacterConnections[otherPlayer] then return end
-    soloCharacterConnections[otherPlayer] = otherPlayer.CharacterAdded:Connect(function(character)
-        task.defer(hideSoloCharacter, otherPlayer, character)
-    end)
-    if otherPlayer.Character then
-        hideSoloCharacter(otherPlayer, otherPlayer.Character)
+    if textMatch or containsInviteText(instance.Name) then
+        local popup = findInviteGui(instance)
+        if popup and popup:IsDescendantOf(playerGui) and not popup:IsDescendantOf(ScreenGui) then
+            if hiddenInviteGui[popup] == nil then
+                hiddenInviteGui[popup] = popup.Visible
+            end
+            popup.Visible = false
+        end
     end
 end
 
-local function stopSoloMode()
-    soloActive = false
-    if soloPlayerAddedConnection then soloPlayerAddedConnection:Disconnect(); soloPlayerAddedConnection = nil end
-    if soloPlayerRemovingConnection then soloPlayerRemovingConnection:Disconnect(); soloPlayerRemovingConnection = nil end
-    if soloSimulationConnection then soloSimulationConnection:Disconnect(); soloSimulationConnection = nil end
-    for otherPlayer, connection in pairs(soloCharacterConnections) do
-        connection:Disconnect()
-        soloCharacterConnections[otherPlayer] = nil
-        restoreSoloCharacter(otherPlayer)
+local function restoreInviteGui()
+    for gui, originalVisible in pairs(hiddenInviteGui) do
+        if gui and gui.Parent then
+            pcall(function() gui.Visible = originalVisible end)
+        end
     end
-    for otherPlayer in pairs(soloSaved) do restoreSoloCharacter(otherPlayer) end
-    SoloButton.Text = "OFF"
-    SoloButton.BackgroundColor3 = OFF
-    SoloIndicator.BackgroundColor3 = OFF
+    table.clear(hiddenInviteGui)
 end
 
-local function toggleSoloMode()
+local function stopBlockDojoInvites()
+    blockInvitesActive = false
+    if blockInvitesConnection then
+        blockInvitesConnection:Disconnect()
+        blockInvitesConnection = nil
+    end
+    restoreInviteGui()
+    if BlockInvitesButton.Parent then
+        BlockInvitesButton.Text = "OFF"
+        BlockInvitesButton.BackgroundColor3 = OFF
+        BlockInvitesIndicator.BackgroundColor3 = OFF
+    end
+end
+
+local function toggleBlockDojoInvites()
     if not running then return end
-    if soloActive then
-        stopSoloMode()
-        saveToggle("Utilities_SoloMode", false)
-        SoloNote.Text = "players visible again (local only)"
+    if blockInvitesActive then
+        stopBlockDojoInvites()
+        saveToggle("Utilities_BlockDojoInvites", false)
         return
     end
-    soloActive = true
-    for _, otherPlayer in ipairs(Players:GetPlayers()) do bindSoloPlayer(otherPlayer) end
-    soloPlayerAddedConnection = Players.PlayerAdded:Connect(bindSoloPlayer)
-    soloPlayerRemovingConnection = Players.PlayerRemoving:Connect(function(leavingPlayer)
-        local connection = soloCharacterConnections[leavingPlayer]
-        if connection then connection:Disconnect(); soloCharacterConnections[leavingPlayer] = nil end
-        restoreSoloCharacter(leavingPlayer)
+    blockInvitesActive = true
+    BlockInvitesButton.Text = "ON"
+    BlockInvitesButton.BackgroundColor3 = PURPLE
+    BlockInvitesIndicator.BackgroundColor3 = PURPLE
+    saveToggle("Utilities_BlockDojoInvites", true)
+
+    for _, gui in ipairs(playerGui:GetDescendants()) do
+        inspectInviteGui(gui)
+    end
+    blockInvitesConnection = playerGui.DescendantAdded:Connect(function(gui)
+        task.defer(inspectInviteGui, gui)
     end)
-    -- Reaplica valores localmente para evitar que una actualizacion visual los restaure.
-    soloSimulationConnection = RunService.PreSimulation:Connect(function()
-        if not soloActive then return end
-        for _, record in pairs(soloSaved) do
-            for instance in pairs(record.instances) do
-                if instance and instance.Parent then
-                    pcall(function()
-                        if instance:IsA("BasePart") then
-                            instance.LocalTransparencyModifier = 1
-                            instance.CanCollide = false
-                        elseif instance:IsA("Decal") or instance:IsA("Texture") then
-                            instance.Transparency = 1
-                        elseif instance:IsA("ParticleEmitter") or instance:IsA("Trail")
-                            or instance:IsA("Beam") then
-                            instance.Enabled = false
-                        elseif instance:IsA("Humanoid") then
-                            instance.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-                            instance.NameDisplayDistance = 0
-                            instance.HealthDisplayDistance = 0
-                        end
-                    end)
-                end
-            end
-        end
-    end)
-    SoloButton.Text = "ON"
-    SoloButton.BackgroundColor3 = PURPLE
-    SoloIndicator.BackgroundColor3 = PURPLE
-    SoloNote.Text = "players hidden locally; server still sees them"
-    saveToggle("Utilities_SoloMode", true)
 end
 
-SoloButton.MouseButton1Click:Connect(toggleSoloMode)
-if saved.toggles.Utilities_SoloMode == true then task.defer(toggleSoloMode) end
-table.insert(controllers, stopSoloMode)
+BlockInvitesButton.MouseButton1Click:Connect(toggleBlockDojoInvites)
+if saved.toggles.Utilities_BlockDojoInvites == true then task.defer(toggleBlockDojoInvites) end
+table.insert(controllers, stopBlockDojoInvites)
 
 -- Scroll propio de Utilities para que las opciones nuevas no queden fuera del HUB.
 UtilitiesScroll = Instance.new("ScrollingFrame")
@@ -1885,7 +1751,7 @@ for _, option in ipairs(sections.Utilities) do
     option.Position = UDim2.new(0, 13, 0, originalY - 94)
     option.Parent = UtilitiesScroll
 end
-UtilitiesScroll.CanvasSize = UDim2.new(0, 0, 0, 407 + 70 - 94 + 12)
+UtilitiesScroll.CanvasSize = UDim2.new(0, 0, 0, 335 + 62 - 94 + 12)
 
 if saved.toggles.Utilities_FindZiferus == true then
     task.defer(function()
