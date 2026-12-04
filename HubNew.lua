@@ -108,7 +108,7 @@ local Version = Instance.new("TextLabel")
 Version.Size = UDim2.new(0, 40, 0, 15)
 Version.Position = UDim2.new(0, 150, 0, 19)
 Version.BackgroundTransparency = 1
-Version.Text = "v2.1"
+Version.Text = "v2.2"
 Version.TextColor3 = PURPLE
 Version.Font = Enum.Font.GothamBold
 Version.TextSize = 10
@@ -1548,161 +1548,11 @@ table.insert(controllers, function()
     if ziferusSearchActive then stopZiferusSearch(false) end
 end)
 
--- UTILITIES: BLOCK DOJO INVITES (filtro local de ventanas de invitacion)
--- En este script, ReplicatedStorage.Invite solo se usa con FireServer para
--- enviar invitaciones; no hay OnClientEvent entrante que permita bloquearlas
--- antes de que el juego las procese. Este filtro oculta popups reconocibles.
-local BlockInvitesOption = Instance.new("Frame")
-BlockInvitesOption.Name = "Utilities_BlockDojoInvites"
-BlockInvitesOption.Size = UDim2.new(1, -26, 0, 62)
-BlockInvitesOption.Position = UDim2.new(0, 13, 0, 335)
-BlockInvitesOption.BackgroundColor3 = PANEL
-BlockInvitesOption.BorderSizePixel = 0
-BlockInvitesOption.Parent = Main
-table.insert(sections.Utilities, BlockInvitesOption)
-
-local BlockInvitesIndicator = Instance.new("Frame")
-BlockInvitesIndicator.Size = UDim2.new(0, 3, 1, 0)
-BlockInvitesIndicator.BackgroundColor3 = OFF
-BlockInvitesIndicator.BorderSizePixel = 0
-BlockInvitesIndicator.Parent = BlockInvitesOption
-
-local BlockInvitesLabel = Instance.new("TextLabel")
-BlockInvitesLabel.Size = UDim2.new(0, 170, 0, 24)
-BlockInvitesLabel.Position = UDim2.new(0, 12, 0, 9)
-BlockInvitesLabel.BackgroundTransparency = 1
-BlockInvitesLabel.Text = "BLOCK DOJO INVITES"
-BlockInvitesLabel.TextColor3 = TEXT
-BlockInvitesLabel.Font = Enum.Font.GothamBold
-BlockInvitesLabel.TextSize = 12
-BlockInvitesLabel.TextXAlignment = Enum.TextXAlignment.Left
-BlockInvitesLabel.Parent = BlockInvitesOption
-
-local BlockInvitesNote = Instance.new("TextLabel")
-BlockInvitesNote.Size = UDim2.new(0, 175, 0, 18)
-BlockInvitesNote.Position = UDim2.new(0, 12, 0, 32)
-BlockInvitesNote.BackgroundTransparency = 1
-BlockInvitesNote.Text = "hide invite popups locally"
-BlockInvitesNote.TextColor3 = MUTED
-BlockInvitesNote.Font = Enum.Font.Code
-BlockInvitesNote.TextSize = 10
-BlockInvitesNote.TextXAlignment = Enum.TextXAlignment.Left
-BlockInvitesNote.Parent = BlockInvitesOption
-
-local BlockInvitesButton = Instance.new("TextButton")
-BlockInvitesButton.Size = UDim2.new(0, 56, 0, 29)
-BlockInvitesButton.Position = UDim2.new(1, -68, 0, 16)
-BlockInvitesButton.BackgroundColor3 = OFF
-BlockInvitesButton.BorderSizePixel = 0
-BlockInvitesButton.Text = "OFF"
-BlockInvitesButton.TextColor3 = TEXT
-BlockInvitesButton.Font = Enum.Font.GothamBold
-BlockInvitesButton.TextSize = 12
-BlockInvitesButton.Parent = BlockInvitesOption
-
-local blockInvitesActive = false
-local blockInvitesConnection
-local hiddenInviteGui = {}
-local inviteKeywords = {
-    "dojo invite", "dojo invitation", "dojo request", "invite", "invitation",
-    "invitacion", "invitación", "invitar",
-}
-
-local function containsInviteText(text)
-    text = string.lower(tostring(text or ""))
-    for _, keyword in ipairs(inviteKeywords) do
-        if string.find(text, keyword, 1, true) then return true end
-    end
-    return false
-end
-
-local function findInviteGui(instance)
-    if not instance or not instance:IsA("GuiObject") then return nil end
-    local node = instance
-    for _ = 1, 5 do
-        if not node or node == playerGui then break end
-        if node:IsA("ScreenGui") then break end
-        if node:IsA("Frame") or node:IsA("ImageButton") or node:IsA("ImageLabel") then
-            return node
-        end
-        node = node.Parent
-    end
-    return instance
-end
-
-local function inspectInviteGui(instance)
-    if not blockInvitesActive or not instance or not instance.Parent then return end
-    if instance:IsDescendantOf(ScreenGui) then return end
-    local textMatch = false
-    pcall(function()
-        if instance:IsA("TextLabel") or instance:IsA("TextButton") or instance:IsA("TextBox") then
-            textMatch = containsInviteText(instance.Text)
-        end
-    end)
-    if textMatch or containsInviteText(instance.Name) then
-        local popup = findInviteGui(instance)
-        if popup and popup:IsDescendantOf(playerGui) and not popup:IsDescendantOf(ScreenGui) then
-            if hiddenInviteGui[popup] == nil then
-                hiddenInviteGui[popup] = popup.Visible
-            end
-            popup.Visible = false
-        end
-    end
-end
-
-local function restoreInviteGui()
-    for gui, originalVisible in pairs(hiddenInviteGui) do
-        if gui and gui.Parent then
-            pcall(function() gui.Visible = originalVisible end)
-        end
-    end
-    table.clear(hiddenInviteGui)
-end
-
-local function stopBlockDojoInvites()
-    blockInvitesActive = false
-    if blockInvitesConnection then
-        blockInvitesConnection:Disconnect()
-        blockInvitesConnection = nil
-    end
-    restoreInviteGui()
-    if BlockInvitesButton.Parent then
-        BlockInvitesButton.Text = "OFF"
-        BlockInvitesButton.BackgroundColor3 = OFF
-        BlockInvitesIndicator.BackgroundColor3 = OFF
-    end
-end
-
-local function toggleBlockDojoInvites()
-    if not running then return end
-    if blockInvitesActive then
-        stopBlockDojoInvites()
-        saveToggle("Utilities_BlockDojoInvites", false)
-        return
-    end
-    blockInvitesActive = true
-    BlockInvitesButton.Text = "ON"
-    BlockInvitesButton.BackgroundColor3 = PURPLE
-    BlockInvitesIndicator.BackgroundColor3 = PURPLE
-    saveToggle("Utilities_BlockDojoInvites", true)
-
-    for _, gui in ipairs(playerGui:GetDescendants()) do
-        inspectInviteGui(gui)
-    end
-    blockInvitesConnection = playerGui.DescendantAdded:Connect(function(gui)
-        task.defer(inspectInviteGui, gui)
-    end)
-end
-
-BlockInvitesButton.MouseButton1Click:Connect(toggleBlockDojoInvites)
-if saved.toggles.Utilities_BlockDojoInvites == true then task.defer(toggleBlockDojoInvites) end
-table.insert(controllers, stopBlockDojoInvites)
-
 -- UTILITIES: AUTO ESCAPE (cambia de servidor cuando entra alguien nuevo)
 local EscapeOption = Instance.new("Frame")
 EscapeOption.Name = "Utilities_AutoEscape"
 EscapeOption.Size = UDim2.new(1, -26, 0, 62)
-EscapeOption.Position = UDim2.new(0, 13, 0, 407)
+EscapeOption.Position = UDim2.new(0, 13, 0, 335)
 EscapeOption.BackgroundColor3 = PANEL
 EscapeOption.BorderSizePixel = 0
 EscapeOption.Parent = Main
@@ -1806,6 +1656,113 @@ end
 EscapeButton.MouseButton1Click:Connect(toggleAutoEscape)
 if saved.toggles.Utilities_AutoEscape == true then task.defer(toggleAutoEscape) end
 table.insert(controllers, stopAutoEscape)
+
+-- UTILITIES: AUTO CLICKER (un clic por segundo en el centro de la pantalla)
+local AutoClickOption = Instance.new("Frame")
+AutoClickOption.Name = "Utilities_AutoClicker"
+AutoClickOption.Size = UDim2.new(1, -26, 0, 62)
+AutoClickOption.Position = UDim2.new(0, 13, 0, 407)
+AutoClickOption.BackgroundColor3 = PANEL
+AutoClickOption.BorderSizePixel = 0
+AutoClickOption.Parent = Main
+table.insert(sections.Utilities, AutoClickOption)
+
+local AutoClickIndicator = Instance.new("Frame")
+AutoClickIndicator.Size = UDim2.new(0, 3, 1, 0)
+AutoClickIndicator.BackgroundColor3 = OFF
+AutoClickIndicator.BorderSizePixel = 0
+AutoClickIndicator.Parent = AutoClickOption
+
+local AutoClickLabel = Instance.new("TextLabel")
+AutoClickLabel.Size = UDim2.new(0, 170, 0, 24)
+AutoClickLabel.Position = UDim2.new(0, 12, 0, 9)
+AutoClickLabel.BackgroundTransparency = 1
+AutoClickLabel.Text = "AUTO CLICKER"
+AutoClickLabel.TextColor3 = TEXT
+AutoClickLabel.Font = Enum.Font.GothamBold
+AutoClickLabel.TextSize = 13
+AutoClickLabel.TextXAlignment = Enum.TextXAlignment.Left
+AutoClickLabel.Parent = AutoClickOption
+
+local AutoClickNote = Instance.new("TextLabel")
+AutoClickNote.Size = UDim2.new(0, 175, 0, 18)
+AutoClickNote.Position = UDim2.new(0, 12, 0, 32)
+AutoClickNote.BackgroundTransparency = 1
+AutoClickNote.Text = "1 click/sec at screen center"
+AutoClickNote.TextColor3 = MUTED
+AutoClickNote.Font = Enum.Font.Code
+AutoClickNote.TextSize = 10
+AutoClickNote.TextXAlignment = Enum.TextXAlignment.Left
+AutoClickNote.Parent = AutoClickOption
+
+local AutoClickButton = Instance.new("TextButton")
+AutoClickButton.Size = UDim2.new(0, 56, 0, 29)
+AutoClickButton.Position = UDim2.new(1, -68, 0, 16)
+AutoClickButton.BackgroundColor3 = OFF
+AutoClickButton.BorderSizePixel = 0
+AutoClickButton.Text = "OFF"
+AutoClickButton.TextColor3 = TEXT
+AutoClickButton.Font = Enum.Font.GothamBold
+AutoClickButton.TextSize = 12
+AutoClickButton.Parent = AutoClickOption
+
+local autoClickActive = false
+local autoClickGeneration = 0
+
+local function stopAutoClicker()
+    autoClickActive = false
+    autoClickGeneration += 1
+    if AutoClickButton.Parent then
+        AutoClickButton.Text = "OFF"
+        AutoClickButton.BackgroundColor3 = OFF
+        AutoClickIndicator.BackgroundColor3 = OFF
+    end
+end
+
+local function toggleAutoClicker()
+    if not running then return end
+    if autoClickActive then
+        stopAutoClicker()
+        saveToggle("Utilities_AutoClicker", false)
+        return
+    end
+
+    local ok, virtualInput = pcall(function()
+        return game:GetService("VirtualInputManager")
+    end)
+    if not ok or not virtualInput then
+        warn("LereikHub AutoClicker: VirtualInputManager no está disponible")
+        return
+    end
+
+    autoClickActive = true
+    autoClickGeneration += 1
+    local thisGeneration = autoClickGeneration
+    AutoClickButton.Text = "ON"
+    AutoClickButton.BackgroundColor3 = PURPLE
+    AutoClickIndicator.BackgroundColor3 = PURPLE
+    saveToggle("Utilities_AutoClicker", true)
+
+    task.spawn(function()
+        while autoClickActive and running and autoClickGeneration == thisGeneration do
+            local camera = workspace.CurrentCamera
+            if camera then
+                local viewport = camera.ViewportSize
+                local x, y = math.floor(viewport.X / 2), math.floor(viewport.Y / 2)
+                pcall(function()
+                    virtualInput:SendMouseButtonEvent(x, y, 0, true, game, 0)
+                    task.wait(0.05)
+                    virtualInput:SendMouseButtonEvent(x, y, 0, false, game, 0)
+                end)
+            end
+            task.wait(0.95)
+        end
+    end)
+end
+
+AutoClickButton.MouseButton1Click:Connect(toggleAutoClicker)
+if saved.toggles.Utilities_AutoClicker == true then task.defer(toggleAutoClicker) end
+table.insert(controllers, stopAutoClicker)
 
 -- Scroll propio de Utilities para que las opciones nuevas no queden fuera del HUB.
 UtilitiesScroll = Instance.new("ScrollingFrame")
