@@ -108,7 +108,7 @@ local Version = Instance.new("TextLabel")
 Version.Size = UDim2.new(0, 40, 0, 15)
 Version.Position = UDim2.new(0, 150, 0, 19)
 Version.BackgroundTransparency = 1
-Version.Text = "v2.0"
+Version.Text = "v2.1"
 Version.TextColor3 = PURPLE
 Version.Font = Enum.Font.GothamBold
 Version.TextSize = 10
@@ -222,52 +222,17 @@ local function createOption(name, note, y, remoteEvents, interval, saveKey)
                 and ScreenGui.Parent do
 
                 for _, action in ipairs(remoteEvents) do
-                    if saveKey == "Farming_KillAura" then
-                        -- Farming solo apunta a la pieza "Bag" dentro de cada PunchingBag.
-                        -- No envia JumpKick sin objetivo ni selecciona personajes.
-                        local bagParts = {}
-                        for _, object in ipairs(workspace:GetDescendants()) do
-                            if object.Name == "PunchingBag" and object:IsA("Model") then
-                                local targetPart = object:FindFirstChild("Bag", true)
-                                if targetPart and targetPart:IsA("BasePart") then
-                                    table.insert(bagParts, targetPart)
-                                end
-                            end
+                    local repeats = action.repetitions or 2
+                    for i = 1, repeats do
+                        if not running
+                            or not Active
+                            or generation ~= currentGeneration then
+                            break
                         end
 
-                        for _, bagPart in ipairs(bagParts) do
-                            if not running
-                                or not Active
-                                or generation ~= currentGeneration then
-                                break
-                            end
-
-                            local repeats = action.repetitions or 2
-                            for i = 1, repeats do
-                                if not running
-                                    or not Active
-                                    or generation ~= currentGeneration
-                                    or not bagPart.Parent then
-                                    break
-                                end
-
-                                action.remote:FireServer(bagPart)
-                            end
-                        end
-                    else
-                        -- PVP conserva el mismo ciclo de ataque que tenía Farming.
-                        local repeats = action.repetitions or 2
-                        for i = 1, repeats do
-                            if not running
-                                or not Active
-                                or generation ~= currentGeneration then
-                                break
-                            end
-
-                            action.remote:FireServer(
-                                table.unpack(action.args or {})
-                            )
-                        end
+                        action.remote:FireServer(
+                            table.unpack(action.args or {})
+                        )
                     end
 
                     if not running or not Active then
@@ -401,9 +366,9 @@ local AutoBenchEnabled = createOption(
 )
 addToSection("Farming", "AUTO BENCH", "Farming_AutoBench")
 
--- FARMING: KILL AURA (solo objetos PunchingBag)
+-- FARMING: KILL AURA (mismo ciclo que PVP)
 local KillAuraEnabled = createOption(
-    "KILL AURA", "PunchingBag only", 245,
+    "KILL AURA", "attack players", 245,
     {{remote = JumpKick, repetitions = 11}},
     0, "Farming_KillAura"
 )
@@ -1733,6 +1698,115 @@ BlockInvitesButton.MouseButton1Click:Connect(toggleBlockDojoInvites)
 if saved.toggles.Utilities_BlockDojoInvites == true then task.defer(toggleBlockDojoInvites) end
 table.insert(controllers, stopBlockDojoInvites)
 
+-- UTILITIES: AUTO ESCAPE (cambia de servidor cuando entra alguien nuevo)
+local EscapeOption = Instance.new("Frame")
+EscapeOption.Name = "Utilities_AutoEscape"
+EscapeOption.Size = UDim2.new(1, -26, 0, 62)
+EscapeOption.Position = UDim2.new(0, 13, 0, 407)
+EscapeOption.BackgroundColor3 = PANEL
+EscapeOption.BorderSizePixel = 0
+EscapeOption.Parent = Main
+table.insert(sections.Utilities, EscapeOption)
+
+local EscapeIndicator = Instance.new("Frame")
+EscapeIndicator.Size = UDim2.new(0, 3, 1, 0)
+EscapeIndicator.BackgroundColor3 = OFF
+EscapeIndicator.BorderSizePixel = 0
+EscapeIndicator.Parent = EscapeOption
+
+local EscapeLabel = Instance.new("TextLabel")
+EscapeLabel.Size = UDim2.new(0, 170, 0, 24)
+EscapeLabel.Position = UDim2.new(0, 12, 0, 9)
+EscapeLabel.BackgroundTransparency = 1
+EscapeLabel.Text = "AUTO ESCAPE"
+EscapeLabel.TextColor3 = TEXT
+EscapeLabel.Font = Enum.Font.GothamBold
+EscapeLabel.TextSize = 13
+EscapeLabel.TextXAlignment = Enum.TextXAlignment.Left
+EscapeLabel.Parent = EscapeOption
+
+local EscapeNote = Instance.new("TextLabel")
+EscapeNote.Size = UDim2.new(0, 175, 0, 18)
+EscapeNote.Position = UDim2.new(0, 12, 0, 32)
+EscapeNote.BackgroundTransparency = 1
+EscapeNote.Text = "leave when a new player joins"
+EscapeNote.TextColor3 = MUTED
+EscapeNote.Font = Enum.Font.Code
+EscapeNote.TextSize = 10
+EscapeNote.TextXAlignment = Enum.TextXAlignment.Left
+EscapeNote.Parent = EscapeOption
+
+local EscapeButton = Instance.new("TextButton")
+EscapeButton.Size = UDim2.new(0, 56, 0, 29)
+EscapeButton.Position = UDim2.new(1, -68, 0, 16)
+EscapeButton.BackgroundColor3 = OFF
+EscapeButton.BorderSizePixel = 0
+EscapeButton.Text = "OFF"
+EscapeButton.TextColor3 = TEXT
+EscapeButton.Font = Enum.Font.GothamBold
+EscapeButton.TextSize = 12
+EscapeButton.Parent = EscapeOption
+
+local escapeActive = false
+local escapeConnection
+
+local function stopAutoEscape()
+    escapeActive = false
+    if escapeConnection then
+        escapeConnection:Disconnect()
+        escapeConnection = nil
+    end
+    if EscapeButton.Parent then
+        EscapeButton.Text = "OFF"
+        EscapeButton.BackgroundColor3 = OFF
+        EscapeIndicator.BackgroundColor3 = OFF
+    end
+end
+
+local function toggleAutoEscape()
+    if not running then return end
+    if escapeActive then
+        stopAutoEscape()
+        saveToggle("Utilities_AutoEscape", false)
+        return
+    end
+
+    escapeActive = true
+    EscapeButton.Text = "ON"
+    EscapeButton.BackgroundColor3 = PURPLE
+    EscapeIndicator.BackgroundColor3 = PURPLE
+    saveToggle("Utilities_AutoEscape", true)
+
+    escapeConnection = Players.PlayerAdded:Connect(function(joinedPlayer)
+        if not escapeActive or not running or joinedPlayer == player then return end
+
+        stopAutoEscape()
+        saveToggle("Utilities_AutoEscape", false)
+        EscapeButton.Text = "LEAVING"
+        EscapeButton.BackgroundColor3 = PURPLE
+        EscapeIndicator.BackgroundColor3 = PURPLE
+
+        task.spawn(function()
+            local TeleportService = game:GetService("TeleportService")
+            local ok, err = pcall(function()
+                TeleportService:Teleport(game.PlaceId, player)
+            end)
+            if not ok then
+                warn("LereikHub Auto Escape: no se pudo cambiar de servidor: " .. tostring(err))
+                if EscapeButton.Parent then
+                    EscapeButton.Text = "OFF"
+                    EscapeButton.BackgroundColor3 = OFF
+                    EscapeIndicator.BackgroundColor3 = OFF
+                end
+            end
+        end)
+    end)
+end
+
+EscapeButton.MouseButton1Click:Connect(toggleAutoEscape)
+if saved.toggles.Utilities_AutoEscape == true then task.defer(toggleAutoEscape) end
+table.insert(controllers, stopAutoEscape)
+
 -- Scroll propio de Utilities para que las opciones nuevas no queden fuera del HUB.
 UtilitiesScroll = Instance.new("ScrollingFrame")
 UtilitiesScroll.Name = "UtilitiesScroll"
@@ -1751,7 +1825,7 @@ for _, option in ipairs(sections.Utilities) do
     option.Position = UDim2.new(0, 13, 0, originalY - 94)
     option.Parent = UtilitiesScroll
 end
-UtilitiesScroll.CanvasSize = UDim2.new(0, 0, 0, 335 + 62 - 94 + 12)
+UtilitiesScroll.CanvasSize = UDim2.new(0, 0, 0, 407 + 62 - 94 + 12)
 
 if saved.toggles.Utilities_FindZiferus == true then
     task.defer(function()
